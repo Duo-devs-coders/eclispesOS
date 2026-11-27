@@ -1,0 +1,271 @@
+import 'dart:async';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import '../core/haptics.dart';
+import '../core/native.dart';
+import '../core/prefs.dart';
+import 'notification_hub.dart';
+
+enum ActivityKind { notification, media, charging, progress }
+
+@immutable
+class IslandActivity {
+  const IslandActivity({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.subtitle,
+    required this.accent,
+    required this.glyph,
+    this.icon,
+    this.art,
+    this.progress = -1,
+    this.playing = false,
+    this.notification,
+    this.appName = '',
+  });
+
+  final String id;
+  final ActivityKind kind;
+  final String title;
+  final String subtitle;
+  final String appName;
+  final Color accent;
+  final IconData glyph;
+  final Uint8List? icon;
+  final Uint8List? art;
+  final double progress;
+  final bool playing;
+  final LiveNotification? notification;
+}
+
+/// Decides which (max two) activities the island shows and for how long:
+///  - a fresh notification becomes the primary "alert" for [Prefs.islandAlertSeconds]
+///    and then lingers as a compact activity for ~10s;
+///  - a second activity appears as a detached bubble; with only one there is no bubble;
+///  - media / progress notifications stay while they are alive.
+class IslandController extends ChangeNotifier {
+  IslandController._();
+  static final IslandController i = IslandController._();
+
+  final NotificationHub hub = NotificationHub.i;
+  final Map<String, _Entry> _entries = <String, _Entry>{};
+  String? alertId;
+  String? _pinnedId;
+  Timer? _alertTimer;
+  StreamSubscription<LiveNotification>? _postSub;
+  StreamSubscription<BatteryInfo>? _chargeSub;
+  bool started = false;
+
+  void start() {
+    if (started) return;
+    started = true;
+    hub.addListener(_onHub);
+    _postSub = hub.onPosted.listen(_onPosted);
+    _chargeSub = hub.onChargeChange.listen((b) {
+      if (!Prefs.i.islandCharging || !b.charging) return;
+      _add(
+        _Entry(
+          IslandActivity(
+            id: 'charging',
+            kind: ActivityKind.charging,
+            title: 'Charging',
+            subtitle: '${b.level}%',
+            accent: const Color(0xFF34C759),
+            glyph: Icons.bolt_rounded,
+            progress: b.level / 100,
+          ),
+          priority: 2,
+          lifetime: const Duration(seconds: 6),
+        ),
+        announce: true,
+      );
+    });
+  }
+
+  void _onHub() {
+    final m = hub.media;
+    if (m == null || m.title.isEmpty || !Prefs.i.islandMedia) {
+      final old = _entries.remove('media');
+      old?.timer?.cancel();
+      if (old != null) notifyListeners();
+      return;
+    }
+    final existing = _entries['media'];
+    if (existing == null && !m.playing) return; // do not surface paused media nobody started
+    existing?.timer?.cancel();
+    final act = IslandActivity(
+      id: 'media',
+      kind: ActivityKind.media,
+      title: m.title,
+      subtitle: m.artist,
+      accent: const Color(0xFFFF5C7A),
+      glyph: Icons.music_note_rounded,
+      icon: hub.iconFor(m.packageName),
+      art: m.artwork,
+      progress: m.progress,
+      playing: m.playing,
+      appName: hub.appFor(m.packageName)?.name ?? 'Music',
+    );
+    final e = _Entry(act, priority: 1, created: existing?.created);
+    if (!m.playing) {
+      e.timer = Timer(const Duration(seconds: 25), () {
+        _entries.remove('media');
+        notifyListeners();
+      });
+    }
+    _entries['media'] = e;
+    notifyListeners();
+  }
+
+  void _onPosted(LiveNotification n) {
+    if (Prefs.i.island == IslandStyle.off) return;
+    final hide = Prefs.i.islandHideContent;
+    final app = hub.appFor(n.packageName);
+    final act = IslandActivity(
+      id: 'n:${n.key}',
+      kind: n.hasProgress ? ActivityKind.progress : ActivityKind.notification,
+      title: hide ? (n.appName.isEmpty ? 'Notification' : n.appName) : (n.title.isEmpty ? n.appName : n.title),
+      subtitle: hide ? 'New notification' : n.text,
+      appName: n.appName,
+      accent: app?.accent ?? hub.accentFor(n.packageName),
+      glyph: Icons.notifications_rounded,
+      icon: hub.iconFor(n.packageName),
+      progress: n.progress,
+      notification: n,
+    );
+    final sticky = n.hasProgress && n.progress < 1;
+    _add(
+      _Entry(act, priority: 3, lifetime: sticky ? null : const Duration(seconds: 11)),
+      announce: !sticky || !_entries.containsKey(act.id),
+    );
+  }
+
+  void _add(_Entry e, {required bool announce}) {
+    _entries[e.activity.id]?.timer?.cancel();
+    _entries[e.activity.id] = e;
+    if (e.lifetime != null) {
+      e.timer = Timer(e.lifetime!, () {
+        _entries.remove(e.activity.id);
+        if (alertId == e.activity.id) alertId = null;
+        if (_pinnedId == e.activity.id) _pinnedId = null;
+        notifyListeners();
+      });
+    }
+    if (announce) {
+      alertId = e.activity.id;
+      _pinnedId = null;
+      Haptic.light();
+      _alertTimer?.cancel();
+      _alertTimer = Timer(Duration(milliseconds: (Prefs.i.islandAlertSeconds * 1000).round()), () {
+        alertId = null;
+        notifyListeners();
+      });
+    }
+    notifyListeners();
+  }
+
+  /// Ordered activities: alert first, then pinned, then priority then newest.
+  List<IslandActivity> get visible {
+    final list = _entries.values.toList()
+      ..sort((a, b) {
+        int rank(_Entry e) {
+          if (e.activity.id == alertId) return 3000;
+          if (e.activity.id == _pinnedId) return 2000;
+          return e.priority * 100;
+        }
+
+        final r = rank(b).compareTo(rank(a));
+        if (r != 0) return r;
+        return b.created.compareTo(a.created);
+      });
+    return list.take(2).map((e) => e.activity).toList();
+  }
+
+  IslandActivity? get primary {
+    final v = visible;
+    return v.isEmpty ? null : v.first;
+  }
+
+  IslandActivity? get secondary {
+    final v = visible;
+    return v.length < 2 ? null : v[1];
+  }
+
+  bool get alerting => alertId != null && primary?.id == alertId;
+
+  void collapseAlert() {
+    if (alertId == null) return;
+    _alertTimer?.cancel();
+    alertId = null;
+    notifyListeners();
+  }
+
+  /// Tapping the bubble brings it to the front (like iOS).
+  void swapToSecondary() {
+    final s = secondary;
+    if (s == null) return;
+    _pinnedId = s.id;
+    alertId = null;
+    Haptic.tap();
+    notifyListeners();
+  }
+
+  /// Open the app behind a notification and drop it from the island.
+  void openNotification(dynamic n) {
+    if (n is LiveNotification) hub.open(n);
+  }
+
+  void dismiss(String id) {
+    final e = _entries.remove(id);
+    e?.timer?.cancel();
+    if (alertId == id) alertId = null;
+    if (_pinnedId == id) _pinnedId = null;
+    notifyListeners();
+  }
+
+  void clearAll() {
+    for (final e in _entries.values) {
+      e.timer?.cancel();
+    }
+    _entries.clear();
+    alertId = null;
+    _pinnedId = null;
+    notifyListeners();
+  }
+
+  /// Demo for Settings: fires one or two notifications so you can see the islands.
+  Future<void> demo({int count = 1}) async {
+    final apps = hub.sampleApps(2);
+    final samples = <List<String>>[
+      <String>['Messages', 'Ada', 'Are we still on for tonight? I booked the table 🍜'],
+      <String>['Mail', 'Weekly digest', '12 new items waiting for you in your inbox'],
+      <String>['Calendar', 'Design review', 'Starts in 10 minutes · Room 4'],
+    ];
+    for (var k = 0; k < count; k++) {
+      final s = samples[k % samples.length];
+      final app = k < apps.length ? apps[k] : null;
+      hub.inject(LiveNotification(
+        key: 'demo_${DateTime.now().microsecondsSinceEpoch}_$k',
+        packageName: app?.packageName ?? 'demo.$k',
+        appName: app?.name ?? s[0],
+        title: s[1],
+        text: s[2],
+        when: DateTime.now(),
+        simulated: true,
+      ));
+      if (k < count - 1) await Future<void>.delayed(const Duration(milliseconds: 1700));
+    }
+  }
+
+}
+
+class _Entry {
+  _Entry(this.activity, {required this.priority, this.lifetime, DateTime? created}) : created = created ?? DateTime.now();
+  final IslandActivity activity;
+  final int priority;
+  final Duration? lifetime;
+  final DateTime created;
+  Timer? timer;
+}
