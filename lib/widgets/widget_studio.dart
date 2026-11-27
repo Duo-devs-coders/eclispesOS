@@ -46,7 +46,7 @@ class _WidgetStudioState extends State<WidgetStudio> {
               child: SizedBox(
                 width: 220,
                 child: AspectRatio(
-                  aspectRatio: ratio.clamp(.8, 3.2),
+                  aspectRatio: ratio.clamp(.8, 3.2).toDouble(),
                   child: BuiltinWidget(item: _preview, onConfig: (_) {}, onSearch: () {}, preview: true),
                 ),
               ),

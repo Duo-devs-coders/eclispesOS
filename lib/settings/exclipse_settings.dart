@@ -475,7 +475,7 @@ class _GlassNavState extends State<_GlassNav> with SingleTickerProviderStateMixi
             animation: _pos.listenable,
             builder: (context, _) {
               final v = _pos.value;
-              final vel = _pos.velocity.abs().clamp(0.0, 6.0);
+              final vel = _pos.velocity.abs().clamp(0.0, 6.0).toDouble();
               final stretch = 1 + vel * .07;
               return Positioned(
                 left: 6 + v * cell - (stretch - 1) * cell / 2,
@@ -536,7 +536,7 @@ class _GlassPreviewState extends State<_GlassPreview> {
             final left = (_c.dx * box.maxWidth - gw / 2).clamp(0.0, box.maxWidth - gw);
             final top = (_c.dy * box.maxHeight - gh / 2).clamp(0.0, box.maxHeight - gh);
             return GestureDetector(
-              onPanUpdate: (d) => setState(() => _c = Offset((_c.dx + d.delta.dx / box.maxWidth).clamp(0.0, 1.0), (_c.dy + d.delta.dy / box.maxHeight).clamp(0.0, 1.0))),
+              onPanUpdate: (d) => setState(() => _c = Offset((_c.dx + d.delta.dx / box.maxWidth).clamp(0.0, 1.0).toDouble(), (_c.dy + d.delta.dy / box.maxHeight).clamp(0.0, 1.0).toDouble())),
               child: Stack(children: <Widget>[
                 const Positioned.fill(child: CustomPaint(painter: _PreviewBackdrop())),
                 Positioned(
@@ -736,7 +736,7 @@ class _OpenPreviewState extends State<_OpenPreview> with SingleTickerProviderSta
   }
 
   Future<void> _play() async {
-    final ms = (420 / Prefs.i.openSpeed.clamp(.4, 2.5)).round();
+    final ms = (420 / Prefs.i.openSpeed.clamp(.4, 2.5).toDouble()).round();
     _c.duration = Duration(milliseconds: ms);
     _c.value = 0;
     await _c.forward();
@@ -780,7 +780,7 @@ class _OpenPreviewState extends State<_OpenPreview> with SingleTickerProviderSta
                       Positioned.fromRect(
                         rect: r,
                         child: Opacity(
-                          opacity: style == AppOpenStyle.fade ? t.clamp(0.0, 1.0) : 1,
+                          opacity: style == AppOpenStyle.fade ? t.clamp(0.0, 1.0).toDouble() : 1,
                           child: Container(decoration: BoxDecoration(color: Color.lerp(kSettingsAccent, const Color(0xFF14172B), t), borderRadius: BorderRadius.circular(style == AppOpenStyle.bloom ? r.shortestSide / 2 : radius))),
                         ),
                       ),

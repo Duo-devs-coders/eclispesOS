@@ -210,7 +210,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   // ─────────────────────────── overlays ───────────────────────────
   void _settle(AnimationController c, bool open, double dpdt) {
     c.animateWith(SpringSimulation(
-      SpringDescription(mass: 1, stiffness: 240 * Prefs.i.motionScale.clamp(.2, 1.6), damping: 26),
+      SpringDescription(mass: 1, stiffness: 240 * Prefs.i.motionScale.clamp(.2, 1.6).toDouble(), damping: 26),
       c.value,
       open ? 1.0 : 0.0,
       dpdt,
@@ -293,16 +293,16 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     final dy = d.delta.dy;
     switch (_gm) {
       case _Gesture.drawer:
-        _drawer.value = (_drawer.value - dy / (size.height * .8)).clamp(0.0, 1.0);
+        _drawer.value = (_drawer.value - dy / (size.height * .8)).clamp(0.0, 1.0).toDouble();
         break;
       case _Gesture.search:
-        _search.value = (_search.value + dy / (size.height * .45)).clamp(0.0, 1.0);
+        _search.value = (_search.value + dy / (size.height * .45)).clamp(0.0, 1.0).toDouble();
         break;
       case _Gesture.control:
-        _cc.value = (_cc.value + dy / (size.height * .55)).clamp(0.0, 1.0);
+        _cc.value = (_cc.value + dy / (size.height * .55)).clamp(0.0, 1.0).toDouble();
         break;
       case _Gesture.notif:
-        _nc.value = (_nc.value + dy / (size.height * .55)).clamp(0.0, 1.0);
+        _nc.value = (_nc.value + dy / (size.height * .55)).clamp(0.0, 1.0).toDouble();
         break;
       case _Gesture.none:
         break;
@@ -649,7 +649,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
       for (final i in items)
         AnimatedPositioned(
           key: ValueKey<String>(i.id),
-          duration: Duration(milliseconds: (260 * Prefs.i.motionScale.clamp(0.0, 1.5)).round()),
+          duration: Duration(milliseconds: (260 * Prefs.i.motionScale.clamp(0.0, 1.5).toDouble()).round()),
           curve: Curves.easeOutCubic,
           left: g.rectOf(i).left,
           top: g.rectOf(i).top,
@@ -695,7 +695,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         builder: (context, off, _) => Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
           for (var k = 0; k < n; k++)
             Builder(builder: (context) {
-              final t = (1 - (off - k).abs()).clamp(0.0, 1.0);
+              final t = (1 - (off - k).abs()).clamp(0.0, 1.0).toDouble();
               return Container(
                 margin: const EdgeInsets.symmetric(horizontal: 3.5),
                 width: 7 + 9 * t,
@@ -821,7 +821,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
           AnimatedBuilder(
             animation: Listenable.merge(<Listenable>[_drawer, _search, _cc, _nc]),
             builder: (context, child) {
-              final m = math.max(math.max(_drawer.value, _search.value), math.max(_cc.value, _nc.value)).clamp(0.0, 1.0);
+              final m = math.max(math.max(_drawer.value, _search.value), math.max(_cc.value, _nc.value)).clamp(0.0, 1.0).toDouble();
               Widget w = Transform.scale(scale: 1 - .07 * m, child: Opacity(opacity: 1 - .35 * m, child: child));
               if (Prefs.i.depthBlur && m > .02) {
                 w = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 14 * m, sigmaY: 14 * m, tileMode: TileMode.decal), child: w);
@@ -836,20 +836,20 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
                 apps: visible,
                 onLaunch: _launch,
                 onMenu: (app, rect) => _showMenu(app, rect, rect.center, fromDrawer: true),
-                onDrag: (dy) => _drawer.value = (_drawer.value - dy / (size.height * .8)).clamp(0.0, 1.0),
+                onDrag: (dy) => _drawer.value = (_drawer.value - dy / (size.height * .8)).clamp(0.0, 1.0).toDouble(),
                 onDragEnd: (v) => _settle(_drawer, v < 200 && (_drawer.value > .5 || v < -300), -v / (size.height * .8)),
                 onClose: () => _settle(_drawer, false, 0),
               )),
           _gated(_search, () => SearchOverlay(progress: _search, apps: visible, onLaunch: _launch, onClose: () => _settle(_search, false, 0))),
           _gated(_nc, () => NotificationCenterOverlay(
                 progress: _nc,
-                onDrag: (dy) => _nc.value = (_nc.value + dy / (size.height * .55)).clamp(0.0, 1.0),
+                onDrag: (dy) => _nc.value = (_nc.value + dy / (size.height * .55)).clamp(0.0, 1.0).toDouble(),
                 onDragEnd: (v) => _settle(_nc, v > 300 || (_nc.value > .5 && v > -300), v / (size.height * .55)),
                 onClose: () => _settle(_nc, false, 0),
               )),
           _gated(_cc, () => ControlCenterOverlay(
                 progress: _cc,
-                onDrag: (dy) => _cc.value = (_cc.value + dy / (size.height * .55)).clamp(0.0, 1.0),
+                onDrag: (dy) => _cc.value = (_cc.value + dy / (size.height * .55)).clamp(0.0, 1.0).toDouble(),
                 onDragEnd: (v) => _settle(_cc, v > 300 || (_cc.value > .5 && v > -300), v / (size.height * .55)),
                 onClose: () => _settle(_cc, false, 0),
                 onSettings: _openSettings,

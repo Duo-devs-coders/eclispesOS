@@ -89,7 +89,7 @@ class _AppDrawerState extends State<AppDrawer> {
     return AnimatedBuilder(
       animation: widget.progress,
       builder: (context, child) {
-        final p = widget.progress.value.clamp(0.0, 1.0);
+        final p = widget.progress.value.clamp(0.0, 1.0).toDouble();
         if (p <= 0.001) return const SizedBox.shrink();
         return Stack(fit: StackFit.expand, children: <Widget>[
           if (p > .02) Positioned.fill(child: GestureDetector(onTap: widget.onClose, child: ColoredBox(color: Colors.black.withAlpha((p * 70).round())))),

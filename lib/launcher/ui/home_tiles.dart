@@ -7,7 +7,7 @@ import 'rect_util.dart';
 
 double iconSizeFor(Size cell) {
   final s = math.min(cell.width * .78, cell.height * (Prefs.i.showLabels ? .64 : .8));
-  return (s * Prefs.i.iconScale).clamp(36.0, 78.0);
+  return (s * Prefs.i.iconScale).clamp(36.0, 78.0).toDouble();
 }
 
 const List<Shadow> _labelShadow = <Shadow>[Shadow(blurRadius: 6, color: Color(0xAA000000), offset: Offset(0, 1))];

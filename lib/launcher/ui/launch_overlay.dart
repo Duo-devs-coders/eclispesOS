@@ -61,7 +61,7 @@ class LaunchOverlayState extends State<LaunchOverlay> with SingleTickerProviderS
     }
   }
 
-  Duration get _dur => Duration(milliseconds: (380 / Prefs.i.openSpeed.clamp(.4, 2.5) * Prefs.i.motionScale.clamp(.01, 1.5)).round().clamp(1, 2000));
+  Duration get _dur => Duration(milliseconds: (380 / Prefs.i.openSpeed.clamp(.4, 2.5).toDouble() * Prefs.i.motionScale.clamp(.01, 1.5).toDouble()).round().clamp(1, 2000));
 
   Future<void> launch(LauncherApp app, Rect from) async {
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -122,10 +122,10 @@ class LaunchOverlayState extends State<LaunchOverlay> with SingleTickerProviderS
       child: AnimatedBuilder(
         animation: _c,
         builder: (context, _) {
-          final t = _c.value.clamp(0.0, 1.0);
+          final t = _c.value.clamp(0.0, 1.0).toDouble();
           final e = (_c.status == AnimationStatus.reverse ? Curves.easeInCubic.transform(t) : _Overshoot(_bounce * 2.2).transform(t));
-          final fade = Curves.easeOut.transform((t * 1.6).clamp(0.0, 1.0));
-          final iconFade = (1 - Curves.easeIn.transform((t * 1.8).clamp(0.0, 1.0)));
+          final fade = Curves.easeOut.transform((t * 1.6).clamp(0.0, 1.0).toDouble());
+          final iconFade = (1 - Curves.easeIn.transform((t * 1.8).clamp(0.0, 1.0).toDouble()));
           Rect r;
           double radius;
           switch (_style) {

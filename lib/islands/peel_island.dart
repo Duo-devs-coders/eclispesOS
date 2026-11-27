@@ -121,24 +121,24 @@ class _PeelIslandViewState extends State<PeelIslandView> with TickerProviderStat
           animation: listen,
           builder: (context, _) {
             final pe = _peel.value;
-            final op = _open.value.clamp(0.0, 1.0);
+            final op = _open.value.clamp(0.0, 1.0).toDouble();
             final rect1 = Rect.lerp(pinRect, bannerRect, pe)!;
             final rect = Rect.lerp(rect1, panelRect, op)!;
-            final radius = _lerp(_lerp(pinH / 2, 30, pe.clamp(0.0, 1.0)), 34, op);
+            final radius = _lerp(_lerp(pinH / 2, 30, pe.clamp(0.0, 1.0).toDouble()), 34, op);
             final showBanner = pe > .02 && op < .98;
-            final angle = (1 - pe.clamp(0.0, 1.0)) * -.85 * (1 - op);
+            final angle = (1 - pe.clamp(0.0, 1.0).toDouble()) * -.85 * (1 - op);
 
             return Stack(fit: StackFit.expand, children: <Widget>[
               // card peeking behind the banner for the second notification
               if (showBanner && _shownSecond != null && ctl.secondary != null)
                 Positioned(
                   left: rect.left + 10,
-                  top: rect.top + 10 * pe.clamp(0.0, 1.0),
+                  top: rect.top + 10 * pe.clamp(0.0, 1.0).toDouble(),
                   width: rect.width - 20,
                   height: rect.height,
                   child: IgnorePointer(
                     child: Opacity(
-                      opacity: (pe * .9).clamp(0.0, 1.0),
+                      opacity: (pe * .9).clamp(0.0, 1.0).toDouble(),
                       child: LiquidGlass(
                         radius: 28,
                         level: GlassLevel.card,
@@ -184,13 +184,13 @@ class _PeelIslandViewState extends State<PeelIslandView> with TickerProviderStat
                         // curl highlight sweeping across while peeling
                         Positioned.fill(
                           child: IgnorePointer(
-                            child: CustomPaint(painter: _CurlPainter(pe.clamp(0.0, 1.0) * (1 - op), p.peelSide)),
+                            child: CustomPaint(painter: _CurlPainter(pe.clamp(0.0, 1.0).toDouble() * (1 - op), p.peelSide)),
                           ),
                         ),
                         if (op < .6) _pinAndBanner(rect, pe, op, pinRect, bannerW),
                         if (op > .05)
                           Opacity(
-                            opacity: ((op - .2) / .8).clamp(0.0, 1.0),
+                            opacity: ((op - .2) / .8).clamp(0.0, 1.0).toDouble(),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(radius),
                               child: OverflowBox(
@@ -218,8 +218,8 @@ class _PeelIslandViewState extends State<PeelIslandView> with TickerProviderStat
   Widget _pinAndBanner(Rect rect, double pe, double op, Rect pinRect, double bannerW) {
     final count = NotificationHub.i.items.where((n) => !n.ongoing).length;
     final act = _shown;
-    final pinOpacity = (1 - pe * 1.6).clamp(0.0, 1.0) * (1 - op * 2).clamp(0.0, 1.0);
-    final bannerOpacity = ((pe - .35) / .65).clamp(0.0, 1.0) * (1 - op * 2).clamp(0.0, 1.0);
+    final pinOpacity = (1 - pe * 1.6).clamp(0.0, 1.0).toDouble() * (1 - op * 2).clamp(0.0, 1.0).toDouble();
+    final bannerOpacity = ((pe - .35) / .65).clamp(0.0, 1.0).toDouble() * (1 - op * 2).clamp(0.0, 1.0).toDouble();
     return Stack(fit: StackFit.expand, children: <Widget>[
       Opacity(
         opacity: pinOpacity,
@@ -269,7 +269,7 @@ class _CurlPainter extends CustomPainter {
     final x = size.width * (from + (side == PeelSide.left ? 1 : -1) * t * 1.2);
     final band = size.width * .45;
     final rect = Rect.fromLTWH(x - band / 2, 0, band, size.height);
-    final alpha = (math.sin(t * math.pi) * .34).clamp(0.0, 1.0);
+    final alpha = (math.sin(t * math.pi) * .34).clamp(0.0, 1.0).toDouble();
     canvas.drawRect(
       rect,
       Paint()

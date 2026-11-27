@@ -193,7 +193,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     final w = _w.value;
     final h = _h.value;
     final r = _r.value.clamp(0.0, h / 2);
-    final appear = _appear.value.clamp(0.0, 1.0);
+    final appear = _appear.value.clamp(0.0, 1.0).toDouble();
     final left = (_sw - w) / 2 + p.islandOffsetX;
     final top = 6.0 + p.islandOffsetY;
     final island = Rect.fromLTWH(left, top, w, h);
@@ -202,13 +202,13 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     final capR = h / 2;
     final capC = Offset(island.right - capR, island.center.dy);
     final g = _gap.value;
-    final e = _below.value.clamp(0.0, 1.0);
+    final e = _below.value.clamp(0.0, 1.0).toDouble();
     final sideDist = capR + r2 + 8 * s;
     final bob = math.sin(_bob.value * 2 * math.pi) * 1.8 * s;
     final sideC = Offset(capC.dx + g * sideDist, capC.dy + bob);
     final belowC = Offset(island.right - 28 * s, island.bottom + r2 + 12 * s + bob);
     final bc = Offset.lerp(sideC, belowC, e)!;
-    final popScale = ui_lerp(1.0, g.clamp(0.0, 1.0), e);
+    final popScale = ui_lerp(1.0, g.clamp(0.0, 1.0).toDouble(), e);
     final bubbleR = r2 * popScale;
     final hasBubble = g > .02;
 
@@ -293,7 +293,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
             behavior: HitTestBehavior.opaque,
             onTap: ctl.swapToSecondary,
             child: Opacity(
-              opacity: ((g - .45) * 2).clamp(0.0, 1.0),
+              opacity: ((g - .45) * 2).clamp(0.0, 1.0).toDouble(),
               child: Center(
                 child: sec.progress >= 0 && sec.kind != ActivityKind.notification
                     ? RingProgress(value: sec.progress, size: bubbleR * 1.7, color: sec.accent, child: ActivityBadge(activity: sec, size: bubbleR * 1.0, circle: true))

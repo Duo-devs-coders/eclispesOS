@@ -70,7 +70,7 @@ class _FolderOverlayState extends State<FolderOverlay> {
               final dx = (from.dx - center.dx) * (1 - v);
               final dy = (from.dy - center.dy) * (1 - v);
               return Opacity(
-                opacity: v.clamp(0.0, 1.0),
+                opacity: v.clamp(0.0, 1.0).toDouble(),
                 child: Transform.translate(offset: Offset(dx, dy), child: Transform.scale(scale: .25 + .75 * v, child: child)),
               );
             },

@@ -43,7 +43,7 @@ class MediaState {
   final Uint8List? artwork;
   final String trackKey;
 
-  double get progress => durationMs <= 0 ? 0 : (positionMs / durationMs).clamp(0.0, 1.0);
+  double get progress => durationMs <= 0 ? 0 : (positionMs / durationMs).clamp(0.0, 1.0).toDouble();
 
   static MediaState? fromMap(Map<dynamic, dynamic> map, MediaState? previous) {
     if (map['none'] == true) return null;

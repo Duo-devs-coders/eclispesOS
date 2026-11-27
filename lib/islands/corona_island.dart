@@ -131,9 +131,9 @@ class _CoronaIslandViewState extends State<CoronaIslandView> with TickerProvider
           animation: listen,
           builder: (context, _) {
             final k = _card.value;
-            final kk = k.clamp(0.0, 1.0);
-            final op = _open.value.clamp(0.0, 1.0);
-            final glow = _glow.value.clamp(0.0, 1.0);
+            final kk = k.clamp(0.0, 1.0).toDouble();
+            final op = _open.value.clamp(0.0, 1.0).toDouble();
+            final glow = _glow.value.clamp(0.0, 1.0).toDouble();
             final prim = _shown;
             final accent = prim?.accent ?? const Color(0xFFFFB86B);
 
@@ -141,10 +141,10 @@ class _CoronaIslandViewState extends State<CoronaIslandView> with TickerProvider
             final rect = Rect.lerp(base, panelRect, op)!;
             final showSurface = (kk > .02 || op > .02);
             final glassOn = kk > .3 || op > .02;
-            final inkOpacity = glassOn ? (1 - ((kk - .3) / .3)).clamp(0.0, 1.0) : 1.0;
+            final inkOpacity = glassOn ? (1 - ((kk - .3) / .3)).clamp(0.0, 1.0).toDouble() : 1.0;
             final radius = op > .02
                 ? _lerp(28, 32, op)
-                : math.min(_lerp(rect.width / 2, 30, kk.clamp(0.0, 1.0)), math.min(rect.width, rect.height) / 2);
+                : math.min(_lerp(rect.width / 2, 30, kk.clamp(0.0, 1.0).toDouble()), math.min(rect.width, rect.height) / 2);
             final neck = kk < .38 && op < .02 && showSurface;
 
             return Stack(fit: StackFit.expand, children: <Widget>[
@@ -210,7 +210,7 @@ class _CoronaIslandViewState extends State<CoronaIslandView> with TickerProvider
                       child: Stack(fit: StackFit.expand, children: <Widget>[
                         if (op < .6 && prim != null && kk > .62)
                           Opacity(
-                            opacity: ((kk - .62) / .38).clamp(0.0, 1.0) * (1 - op * 2).clamp(0.0, 1.0),
+                            opacity: ((kk - .62) / .38).clamp(0.0, 1.0).toDouble() * (1 - op * 2).clamp(0.0, 1.0).toDouble(),
                             child: ClipRect(
                               child: OverflowBox(
                                 alignment: Alignment.center,
@@ -224,7 +224,7 @@ class _CoronaIslandViewState extends State<CoronaIslandView> with TickerProvider
                           ),
                         if (op > .05)
                           Opacity(
-                            opacity: ((op - .25) / .75).clamp(0.0, 1.0),
+                            opacity: ((op - .25) / .75).clamp(0.0, 1.0).toDouble(),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(radius),
                               child: OverflowBox(

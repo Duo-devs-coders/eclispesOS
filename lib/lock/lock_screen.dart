@@ -77,7 +77,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     _busy = true;
     _anim = a;
     Haptic.medium();
-    _unlock.duration = Duration(milliseconds: (950 * Prefs.i.motionScale.clamp(.3, 1.2)).round());
+    _unlock.duration = Duration(milliseconds: (950 * Prefs.i.motionScale.clamp(.3, 1.2).toDouble()).round());
     await _unlock.forward(from: 0);
     if (widget.preview) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
@@ -106,7 +106,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
         final content = _content(size, pad, p);
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onVerticalDragUpdate: !p.lockSwipe || widget.preview ? null : (d) => _drag = (_drag - d.delta.dy).clamp(0.0, 400.0),
+          onVerticalDragUpdate: !p.lockSwipe || widget.preview ? null : (d) => _drag = (_drag - d.delta.dy).clamp(0.0, 400.0).toDouble(),
           onVerticalDragEnd: !p.lockSwipe || widget.preview
               ? null
               : (d) {
@@ -149,17 +149,17 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
           Transform.translate(offset: Offset(dx, 0), child: ClipRect(clipper: _HalfClipper(false), child: child)),
         ]);
       case UnlockAnim.slideUp:
-        return Opacity(opacity: (1 - math.max(0.0, (t - .6) / .4)).clamp(0.0, 1.0), child: Transform.translate(offset: Offset(0, -size.height * Curves.easeInCubic.transform(t)), child: child));
+        return Opacity(opacity: (1 - math.max(0.0, (t - .6) / .4)).clamp(0.0, 1.0).toDouble(), child: Transform.translate(offset: Offset(0, -size.height * Curves.easeInCubic.transform(t)), child: child));
       case UnlockAnim.zoom:
         return Opacity(
-          opacity: (1 - e).clamp(0.0, 1.0),
+          opacity: (1 - e).clamp(0.0, 1.0).toDouble(),
           child: ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 18 * e + .01, sigmaY: 18 * e + .01), child: Transform.scale(scale: 1 + 1.1 * e, child: child)),
         );
       case UnlockAnim.dissolve:
-        return Opacity(opacity: (1 - e).clamp(0.0, 1.0), child: ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 34 * e + .01, sigmaY: 34 * e + .01), child: child));
+        return Opacity(opacity: (1 - e).clamp(0.0, 1.0).toDouble(), child: ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 34 * e + .01, sigmaY: 34 * e + .01), child: child));
       case UnlockAnim.eclipse:
-        final grow = Curves.easeIn.transform((t / .5).clamp(0.0, 1.0));
-        final fade = ((t - .5) / .5).clamp(0.0, 1.0);
+        final grow = Curves.easeIn.transform((t / .5).clamp(0.0, 1.0).toDouble());
+        final fade = ((t - .5) / .5).clamp(0.0, 1.0).toDouble();
         return Stack(fit: StackFit.expand, children: <Widget>[
           if (t < .5) child,
           IgnorePointer(child: CustomPaint(painter: _EclipsePainter(o, maxR * grow, fade, t))),
@@ -598,7 +598,7 @@ class _RipplePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     for (var i = 0; i < 3; i++) {
-      final tt = (t * 1.25 - i * .12).clamp(0.0, 1.0);
+      final tt = (t * 1.25 - i * .12).clamp(0.0, 1.0).toDouble();
       if (tt <= 0) continue;
       final r = maxR * Curves.easeOutCubic.transform(tt);
       canvas.drawCircle(o, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 5 - i * 1.2..color = Colors.white.withAlpha(((1 - tt) * 170).round()));
@@ -616,7 +616,7 @@ class _RingPainter extends CustomPainter {
   final double r;
   final double a;
   @override
-  void paint(Canvas canvas, Size s) => canvas.drawCircle(o, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = Colors.white.withAlpha((a.clamp(0.0, 1.0) * 200).round()));
+  void paint(Canvas canvas, Size s) => canvas.drawCircle(o, r, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = Colors.white.withAlpha((a.clamp(0.0, 1.0).toDouble() * 200).round()));
   @override
   bool shouldRepaint(covariant _RingPainter old) => old.r != r;
 }

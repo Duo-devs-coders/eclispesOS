@@ -14,11 +14,11 @@ Path? metaballPath(Offset c1, double r1, Offset c2, double r2, {double v = .5, d
   var u1 = 0.0;
   var u2 = 0.0;
   if (d < r1 + r2) {
-    u1 = math.acos(((r1 * r1 + d * d - r2 * r2) / (2 * r1 * d)).clamp(-1.0, 1.0));
-    u2 = math.acos(((r2 * r2 + d * d - r1 * r1) / (2 * r2 * d)).clamp(-1.0, 1.0));
+    u1 = math.acos(((r1 * r1 + d * d - r2 * r2) / (2 * r1 * d)).clamp(-1.0, 1.0).toDouble());
+    u2 = math.acos(((r2 * r2 + d * d - r1 * r1) / (2 * r2 * d)).clamp(-1.0, 1.0).toDouble());
   }
   final angleBetween = math.atan2(dy, dx);
-  final maxSpread = math.acos(((r1 - r2) / d).clamp(-1.0, 1.0));
+  final maxSpread = math.acos(((r1 - r2) / d).clamp(-1.0, 1.0).toDouble());
   final a1 = angleBetween + u1 + (maxSpread - u1) * v;
   final a2 = angleBetween - u1 - (maxSpread - u1) * v;
   final a3 = angleBetween + math.pi - u2 - (math.pi - u2 - maxSpread) * v;
@@ -121,7 +121,7 @@ class _RingPainter extends CustomPainter {
       ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round
       ..color = color;
-    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi / 2, math.pi * 2 * value.clamp(0.0, 1.0), false, arc);
+    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi / 2, math.pi * 2 * value.clamp(0.0, 1.0).toDouble(), false, arc);
   }
 
   @override

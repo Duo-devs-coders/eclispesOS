@@ -53,7 +53,7 @@ class QuickMenuOverlay extends StatelessWidget {
             duration: const Duration(milliseconds: 360),
             curve: Curves.easeOutBack,
             builder: (context, v, child) => Opacity(
-              opacity: ((v - .6) / .4).clamp(0.0, 1.0),
+              opacity: ((v - .6) / .4).clamp(0.0, 1.0).toDouble(),
               child: Transform.scale(scale: v, alignment: Alignment(alignX, below ? -1 : 1), child: child),
             ),
             child: LiquidGlass(

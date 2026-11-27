@@ -8,7 +8,7 @@ export 'glass_engine.dart' show GlassEngine, GlassParams, GlassGovernor;
 
 enum GlassLevel { hero, card, sheet }
 
-Color _a(Color c, double o) => c.withAlpha((o.clamp(0.0, 1.0) * 255).round());
+Color _a(Color c, double o) => c.withAlpha((o.clamp(0.0, 1.0).toDouble() * 255).round());
 
 /// ExclipseOS glass surface.
 ///  - Light:  blur + tint + painted rim light (no shader)
@@ -179,7 +179,7 @@ class _LiquidGlassState extends State<LiquidGlass> with SingleTickerProviderStat
 
   // ───────── frosted (light) path ─────────
   Widget _frostedGlass(GlassTier tier, GlassParams params, BorderRadius br) {
-    final sigma = (params.blur * 1.8 + 7).clamp(6.0, 26.0);
+    final sigma = (params.blur * 1.8 + 7).clamp(6.0, 26.0).toDouble();
     final tint = widget.tint ?? params.tintColor;
     final tintA = widget.tint != null ? widget.tint!.a : params.tint;
     final l = Offset(math.cos(params.lightAngle), -math.sin(params.lightAngle));
@@ -226,7 +226,7 @@ class _RimPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final rr = RRect.fromRectAndRadius(rect.deflate(.6), Radius.circular(math.max(0.0, radius - .6)));
     final l = Offset(math.cos(angle), -math.sin(angle));
-    final s = strength.clamp(0.0, 1.5);
+    final s = strength.clamp(0.0, 1.5).toDouble();
     final shader = LinearGradient(
       begin: Alignment(l.dx, l.dy),
       end: Alignment(-l.dx, -l.dy),

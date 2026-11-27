@@ -214,7 +214,7 @@ class _Scrubber extends StatelessWidget {
     return LayoutBuilder(builder: (context, c) {
       void seek(double dx) {
         if (durationMs <= 0) return;
-        Native.seek((durationMs * (dx / c.maxWidth).clamp(0.0, 1.0)).round());
+        Native.seek((durationMs * (dx / c.maxWidth).clamp(0.0, 1.0).toDouble()).round());
       }
 
       return GestureDetector(
@@ -227,7 +227,7 @@ class _Scrubber extends StatelessWidget {
             alignment: Alignment.center,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(value: progress.clamp(0.0, 1.0), minHeight: 5, color: Colors.white, backgroundColor: Colors.white24),
+              child: LinearProgressIndicator(value: progress.clamp(0.0, 1.0).toDouble(), minHeight: 5, color: Colors.white, backgroundColor: Colors.white24),
             ),
           ),
         ),

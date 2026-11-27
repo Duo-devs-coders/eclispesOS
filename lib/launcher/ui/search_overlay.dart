@@ -145,7 +145,7 @@ class SearchOverlay extends StatelessWidget {
     return AnimatedBuilder(
       animation: progress,
       builder: (context, _) {
-        final p = progress.value.clamp(0.0, 1.0);
+        final p = progress.value.clamp(0.0, 1.0).toDouble();
         if (p <= .001) return const SizedBox.shrink();
         return Stack(fit: StackFit.expand, children: <Widget>[
           GestureDetector(onTap: onClose, child: ColoredBox(color: Colors.black.withAlpha((p * 120).round()))),

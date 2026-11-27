@@ -105,7 +105,7 @@ Widget _ring(double size, double value, Color color, Widget? center, {double str
     width: size,
     height: size,
     child: Stack(alignment: Alignment.center, children: <Widget>[
-      SizedBox.expand(child: CircularProgressIndicator(value: value.clamp(0.0, 1.0), strokeWidth: stroke, strokeCap: StrokeCap.round, color: color, backgroundColor: Colors.white24)),
+      SizedBox.expand(child: CircularProgressIndicator(value: value.clamp(0.0, 1.0).toDouble(), strokeWidth: stroke, strokeCap: StrokeCap.round, color: color, backgroundColor: Colors.white24)),
       if (center != null) center,
     ]),
   );
@@ -686,7 +686,7 @@ class _CountdownW extends StatelessWidget {
       final days = d.inDays >= 1;
       final unit = days ? (d.inDays == 1 ? 'day' : 'days') : (d.inHours == 1 ? 'hour' : 'hours');
       final started = (cfg['start'] as num?)?.toInt() ?? ms - const Duration(days: 30).inMilliseconds;
-      final prog = ((now.millisecondsSinceEpoch - started) / (ms - started)).clamp(0.0, 1.0);
+      final prog = ((now.millisecondsSinceEpoch - started) / (ms - started)).clamp(0.0, 1.0).toDouble();
       return _RingCard(value: past ? 1 : prog, color: const Color(0xFFFF9F0A), center: const Icon(Icons.flag_rounded, size: 20, color: Color(0xFFFF9F0A)), title: title, big: days ? '${d.inDays}' : '${d.inHours}', sub: past ? '$unit ago' : '$unit left');
     });
   }
@@ -845,7 +845,7 @@ class _NotesW extends StatelessWidget {
     final text = (cfg['text'] as String?) ?? '';
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth, h = c.maxHeight;
-      final fs = (13 + (math.min(w, h) - 110) / 28).clamp(12.0, 20.0);
+      final fs = (13 + (math.min(w, h) - 110) / 28).clamp(12.0, 20.0).toDouble();
       Widget body;
       if (h < 70) {
         body = Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(children: <Widget>[const Icon(Icons.sticky_note_2_rounded, size: 18, color: Color(0xFFFFD60A)), const SizedBox(width: 8), Expanded(child: Text(text.isEmpty ? 'Tap to write…' : text.replaceAll('\n', ' '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: text.isEmpty ? Colors.white54 : Colors.white)))]));

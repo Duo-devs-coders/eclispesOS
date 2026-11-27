@@ -45,7 +45,7 @@ class _ControlCenterOverlayState extends State<ControlCenterOverlay> {
     return AnimatedBuilder(
       animation: widget.progress,
       builder: (context, child) {
-        final p = widget.progress.value.clamp(0.0, 1.0);
+        final p = widget.progress.value.clamp(0.0, 1.0).toDouble();
         if (p <= .001) {
           _loaded = false;
           return const SizedBox.shrink();
@@ -205,8 +205,8 @@ class _ControlCenterOverlayState extends State<ControlCenterOverlay> {
         child: LayoutBuilder(builder: (context, c) {
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onVerticalDragUpdate: (d) => on((v - d.delta.dy / c.maxHeight).clamp(0.0, 1.0)),
-            onTapDown: (d) => on((1 - d.localPosition.dy / c.maxHeight).clamp(0.0, 1.0)),
+            onVerticalDragUpdate: (d) => on((v - d.delta.dy / c.maxHeight).clamp(0.0, 1.0).toDouble()),
+            onTapDown: (d) => on((1 - d.localPosition.dy / c.maxHeight).clamp(0.0, 1.0).toDouble()),
             child: Stack(alignment: Alignment.bottomCenter, children: <Widget>[
               Container(height: c.maxHeight * v, color: Colors.white.withAlpha(210)),
               Positioned(bottom: 14, child: Icon(i, color: v > .15 ? Colors.black87 : Colors.white, size: 26)),
@@ -273,7 +273,7 @@ class NotificationCenterOverlay extends StatelessWidget {
     return AnimatedBuilder(
       animation: progress,
       builder: (context, child) {
-        final p = progress.value.clamp(0.0, 1.0);
+        final p = progress.value.clamp(0.0, 1.0).toDouble();
         if (p <= .001) return const SizedBox.shrink();
         final h = MediaQuery.sizeOf(context).height;
         return Stack(fit: StackFit.expand, children: <Widget>[
