@@ -130,6 +130,9 @@ class GlassParams {
     required this.saturation,
     required this.flow,
     required this.touchLens,
+    this.curve = .6,
+    this.shade = .5,
+    this.magnify = .3,
   });
 
   final double refraction;
@@ -143,6 +146,9 @@ class GlassParams {
   final double saturation;
   final double flow;
   final bool touchLens;
+  final double curve;
+  final double shade;
+  final double magnify;
 
   factory GlassParams.fromPrefs(Prefs p) => GlassParams(
         refraction: p.glassRefraction,
@@ -156,5 +162,8 @@ class GlassParams {
         saturation: p.glassSaturation,
         flow: p.glassFlow,
         touchLens: p.glassTouchLens,
+        curve: p.glassCurve,
+        shade: p.glassShade,
+        magnify: p.glassMagnify,
       );
 }

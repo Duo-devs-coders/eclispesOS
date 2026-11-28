@@ -32,13 +32,15 @@ class ActivityCompact extends StatelessWidget {
         );
         break;
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 9),
-      child: Row(children: <Widget>[
-        ActivityBadge(activity: activity, size: 22),
-        const Spacer(),
-        Padding(padding: const EdgeInsets.only(right: 3), child: trailing),
-      ]),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: <Widget>[
+          ActivityBadge(activity: activity, size: 22),
+          const Spacer(),
+          SizedBox(width: 24, height: 24, child: Center(child: trailing)),
+        ]),
+      ),
     );
   }
 }
@@ -50,9 +52,10 @@ class ActivityAlert extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return Center(
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 18, 0),
-      child: Row(children: <Widget>[
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: <Widget>[
         ActivityBadge(activity: activity, size: 46),
         const SizedBox(width: 12),
         Expanded(
@@ -71,6 +74,7 @@ class ActivityAlert extends StatelessWidget {
         if (activity.kind == ActivityKind.progress) RingProgress(value: activity.progress, size: 28, color: activity.accent),
         if (activity.kind == ActivityKind.charging) Icon(Icons.bolt_rounded, color: activity.accent, size: 28),
       ]),
+      ),
     );
   }
 }

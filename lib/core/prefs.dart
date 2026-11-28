@@ -20,6 +20,7 @@ enum IslandStyle { off, dynamicIsland, peel, corona }
 
 enum PeelSide { left, center, right }
 
+enum ScanEffect { flames, liquid, sparkle, electric, orbit }
 enum UnlockAnim { ripple, iris, curtain, slideUp, zoom, dissolve, eclipse }
 
 enum LockClockStyle { glass, wide, minimal, bold, analog }
@@ -139,6 +140,12 @@ class Prefs extends ChangeNotifier {
   set glassSaturation(double v) => _put('glassSaturation', v);
   double get glassFlow => _d('glassFlow', 0);
   set glassFlow(double v) => _put('glassFlow', v);
+  double get glassCurve => _d('glassCurve', .6);
+  set glassCurve(double v) => _put('glassCurve', v);
+  double get glassShade => _d('glassShade', .5);
+  set glassShade(double v) => _put('glassShade', v);
+  double get glassMagnify => _d('glassMagnify', .3);
+  set glassMagnify(double v) => _put('glassMagnify', v);
   bool get glassTouchLens => _b('glassTouchLens', true);
   set glassTouchLens(bool v) => _put('glassTouchLens', v);
 
@@ -218,7 +225,7 @@ class Prefs extends ChangeNotifier {
   set wallpaperDim(double v) => _put('wallpaperDim', v);
   bool get parallax => _b('parallax', true);
   set parallax(bool v) => _put('parallax', v);
-  bool get animatedWallpaper => _b('animatedWallpaper', true);
+  bool get animatedWallpaper => _b('animatedWallpaper', false);
   set animatedWallpaper(bool v) => _put('animatedWallpaper', v);
 
   // ───────────── Islands ─────────────
@@ -303,6 +310,16 @@ class Prefs extends ChangeNotifier {
   set lockSwipe(bool v) => _put('lockSwipe', v);
   UnlockAnim get lockAnim => _e(UnlockAnim.values, 'lockAnim', UnlockAnim.ripple);
   set lockAnim(UnlockAnim v) => _put('lockAnim', v.name);
+  ScanEffect get lockScan => _e(ScanEffect.values, 'lockScan', ScanEffect.flames);
+  set lockScan(ScanEffect v) => _put('lockScan', v.name);
+  bool get lockWidgetsAuto => _b('lockWidgetsAuto', true);
+  set lockWidgetsAuto(bool v) => _put('lockWidgetsAuto', v);
+  double get lockWidgetsY => _d('lockWidgetsY', .62);
+  set lockWidgetsY(double v) => _put('lockWidgetsY', v);
+  double get lockWidgetsH => _d('lockWidgetsH', 90.0);
+  set lockWidgetsH(double v) => _put('lockWidgetsH', v);
+  double get lockWidgetsGap => _d('lockWidgetsGap', 8.0);
+  set lockWidgetsGap(double v) => _put('lockWidgetsGap', v);
   List<String> get lockWidgets {
     final v = _s('lockWidgets');
     if (v == null) return <String>['battery', 'date'];

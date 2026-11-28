@@ -146,6 +146,9 @@ class _LiquidGlassState extends State<LiquidGlass> with SingleTickerProviderStat
           f(touchOn ? Curves.easeOut.transform(_press.value) : 0);
           f(ultra ? 1 : 0);
           f(dpr);
+          f(params.curve);
+          f(params.shade);
+          f(params.magnify);
           return ClipRRect(
             borderRadius: br,
             clipBehavior: Clip.antiAlias,

@@ -62,7 +62,7 @@ class _PeelIslandViewState extends State<PeelIslandView> with TickerProviderStat
     if (prim != null) _shown = prim;
     if (ctl.secondary != null) _shownSecond = ctl.secondary;
     final banner = ctl.alerting && !_panel;
-    _peel.to(banner ? 1 : 0, stiffness: IslandMotion.k(230), damping: IslandMotion.d(17, 230));
+    _peel.to(banner ? 1 : 0, stiffness: IslandMotion.k(190), damping: IslandMotion.d(20, 190));
     _open.to(_panel ? 1 : 0, stiffness: IslandMotion.k(260), damping: IslandMotion.d(24, 260));
   }
 
@@ -224,7 +224,7 @@ class _PeelIslandViewState extends State<PeelIslandView> with TickerProviderStat
       Opacity(
         opacity: pinOpacity,
         child: Center(
-          child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: <Widget>[
             const Icon(Icons.notifications_rounded, size: 14, color: Colors.white),
             if (count > 0) ...<Widget>[
               const SizedBox(width: 4),
@@ -238,7 +238,7 @@ class _PeelIslandViewState extends State<PeelIslandView> with TickerProviderStat
           opacity: bannerOpacity,
           child: ClipRect(
             child: OverflowBox(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.center,
               minWidth: 0,
               maxWidth: bannerW,
               minHeight: 0,

@@ -5,6 +5,8 @@ import '../core/haptics.dart';
 import '../core/native.dart';
 import '../core/prefs.dart';
 import 'lock_passcode.dart';
+import 'passcode_ui.dart';
+import 'scan_effects.dart';
 import '../glass/liquid_glass.dart';
 import '../islands/notification_hub.dart';
 import '../launcher/models/home_item.dart';
@@ -29,8 +31,10 @@ String unlockAnimLabel(UnlockAnim a) => switch (a) {
 
 /// Mock lock screen: glass clock, notification stack, widgets, fingerprint, 7 unlock animations.
 class LockScreen extends StatefulWidget {
-  const LockScreen({super.key, required this.onUnlocked, this.onApp, this.apps = const <LauncherApp>[], this.preview = false});
+  const LockScreen({super.key, this.controller, this.onUnlockStart, required this.onUnlocked, this.onApp, this.apps = const <LauncherApp>[], this.preview = false});
   final VoidCallback onUnlocked;
+  final VoidCallback? onUnlockStart;
+  final LockController? controller;
   final void Function(LauncherApp app)? onApp;
   final List<LauncherApp> apps;
   final bool preview;
@@ -39,9 +43,16 @@ class LockScreen extends StatefulWidget {
   State<LockScreen> createState() => LockScreenState();
 }
 
+/// Drives a [LockScreen] from outside (settings preview) without a GlobalKey.
+class LockController {
+  LockScreenState? _s;
+  void play(UnlockAnim a) => _s?.play(a);
+  void scan([ScanEffect? e]) => _s?.scanWith(e);
+}
+
 class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   late final AnimationController _unlock = AnimationController(vsync: this, duration: const Duration(milliseconds: 950));
-  late final AnimationController _scan = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  late final AnimationController _scan = AnimationController(vsync: this, duration: const Duration(milliseconds: 1150));
   late final AnimationController _shine = AnimationController(vsync: this, duration: const Duration(seconds: 7));
   UnlockAnim _anim = UnlockAnim.ripple;
   bool _busy = false;
@@ -50,11 +61,17 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   double _drag = 0;
   bool _hasPass = false;
   bool _keypad = false;
+  bool _scanning = false;
+  bool _fired = false;
+  ScanEffect _fx = ScanEffect.flames;
+  Offset _fpOrigin = const Offset(.5, .8);
 
   @override
   void initState() {
     super.initState();
-    if (Prefs.i.glassTier != GlassTier.light) _shine.repeat();
+    widget.controller?._s = this;
+    if (Prefs.i.glassTier == GlassTier.ultra) _shine.repeat();
+    _scan.addListener(_onScan);
     LockPasscode.i.has().then((v) {
       if (mounted) setState(() => _hasPass = v);
     });
@@ -65,6 +82,8 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    if (widget.controller?._s == this) widget.controller?._s = null;
+    _scan.removeListener(_onScan);
     _unlock.dispose();
     _scan.dispose();
     _shine.dispose();
@@ -77,6 +96,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     _busy = true;
     _anim = a;
     Haptic.medium();
+    widget.onUnlockStart?.call();
     _unlock.duration = Duration(milliseconds: (950 * Prefs.i.motionScale.clamp(.3, 1.2).toDouble()).round());
     await _unlock.forward(from: 0);
     if (widget.preview) {
@@ -86,13 +106,35 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     _busy = false;
   }
 
-  Future<void> _fingerprint() async {
-    if (_busy) return;
+  void _onScan() {
+    if (_scanning && !_fired && _scan.value >= .62) {
+      _fired = true;
+      _origin = _fpOrigin;
+      if (widget.preview) {
+        play(Prefs.i.lockAnim);
+      } else if (_hasPass) {
+        // fingerprint is a mock: still unlocks
+        play(Prefs.i.lockAnim);
+      } else {
+        play(Prefs.i.lockAnim);
+      }
+    }
+  }
+
+  Future<void> _fingerprint() => scanWith(null);
+
+  Future<void> scanWith(ScanEffect? e) async {
+    if (_busy || _scanning) return;
+    _scanning = true;
+    _fired = false;
+    setState(() => _fx = e ?? Prefs.i.lockScan);
     Haptic.tap();
+    final m = Prefs.i.motionScale.clamp(.4, 1.3).toDouble();
+    _scan.duration = Duration(milliseconds: (1150 * m).round());
     await _scan.forward(from: 0);
     if (!mounted) return;
     _scan.value = 0;
-    play(Prefs.i.lockAnim);
+    _scanning = false;
   }
 
   @override
@@ -129,55 +171,73 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   // ── unlock animation wrapper ──
   Widget _wrap(Widget child, Size size) {
     final t = _unlock.value;
-    if (t == 0) return child;
     final e = Curves.easeInOutCubic.transform(t);
     final o = Offset(size.width * _origin.dx, size.height * _origin.dy);
     final maxR = math.sqrt(size.width * size.width + size.height * size.height);
-    switch (_anim) {
-      case UnlockAnim.ripple:
-      case UnlockAnim.iris:
-        final r = maxR * Curves.easeOutCubic.transform(t);
-        return Stack(fit: StackFit.expand, children: <Widget>[
-          ClipPath(clipper: _HoleClipper(o, r), child: child),
-          if (_anim == UnlockAnim.ripple) IgnorePointer(child: CustomPaint(painter: _RipplePainter(o, maxR, t))),
-          if (_anim == UnlockAnim.iris) IgnorePointer(child: CustomPaint(painter: _RingPainter(o, r, 1 - t))),
-        ]);
-      case UnlockAnim.curtain:
-        final dx = size.width / 2 * e;
-        return Stack(fit: StackFit.expand, children: <Widget>[
-          Transform.translate(offset: Offset(-dx, 0), child: ClipRect(clipper: _HalfClipper(true), child: child)),
-          Transform.translate(offset: Offset(dx, 0), child: ClipRect(clipper: _HalfClipper(false), child: child)),
-        ]);
-      case UnlockAnim.slideUp:
-        return Opacity(opacity: (1 - math.max(0.0, (t - .6) / .4)).clamp(0.0, 1.0).toDouble(), child: Transform.translate(offset: Offset(0, -size.height * Curves.easeInCubic.transform(t)), child: child));
-      case UnlockAnim.zoom:
-        return Opacity(
-          opacity: (1 - e).clamp(0.0, 1.0).toDouble(),
-          child: ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 18 * e + .01, sigmaY: 18 * e + .01), child: Transform.scale(scale: 1 + 1.1 * e, child: child)),
-        );
-      case UnlockAnim.dissolve:
-        return Opacity(opacity: (1 - e).clamp(0.0, 1.0).toDouble(), child: ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 34 * e + .01, sigmaY: 34 * e + .01), child: child));
-      case UnlockAnim.eclipse:
-        final grow = Curves.easeIn.transform((t / .5).clamp(0.0, 1.0).toDouble());
-        final fade = ((t - .5) / .5).clamp(0.0, 1.0).toDouble();
-        return Stack(fit: StackFit.expand, children: <Widget>[
-          if (t < .5) child,
-          IgnorePointer(child: CustomPaint(painter: _EclipsePainter(o, maxR * grow, fade, t))),
-        ]);
+    var opacity = 1.0, blur = 0.0, scale = 1.0, dy = 0.0, dx = 0.0;
+    var clip = _ClipKind.none;
+    var r = 0.0;
+    CustomPainter? over;
+    var second = false;
+    if (t > 0) {
+      switch (_anim) {
+        case UnlockAnim.ripple:
+        case UnlockAnim.iris:
+          r = maxR * Curves.easeOutCubic.transform(t);
+          clip = _ClipKind.hole;
+          over = _anim == UnlockAnim.ripple ? _RipplePainter(o, maxR, t) : _RingPainter(o, r, 1 - t);
+        case UnlockAnim.curtain:
+          clip = _ClipKind.left;
+          dx = -size.width / 2 * e;
+          second = true;
+        case UnlockAnim.slideUp:
+          opacity = (1 - math.max(0.0, (t - .6) / .4)).clamp(0.0, 1.0).toDouble();
+          dy = -size.height * Curves.easeInCubic.transform(t);
+        case UnlockAnim.zoom:
+          opacity = (1 - e).clamp(0.0, 1.0).toDouble();
+          blur = 18 * e;
+          scale = 1 + 1.1 * e;
+        case UnlockAnim.dissolve:
+          opacity = (1 - e).clamp(0.0, 1.0).toDouble();
+          blur = 34 * e;
+        case UnlockAnim.eclipse:
+          final grow = Curves.easeIn.transform((t / .5).clamp(0.0, 1.0).toDouble());
+          final fade = ((t - .5) / .5).clamp(0.0, 1.0).toDouble();
+          opacity = t < .5 ? 1.0 : 0.0;
+          over = _EclipsePainter(o, maxR * grow, fade, t);
+      }
     }
+    Widget layer(Widget c, _ClipKind k, double tx) => ClipPath(
+          clipper: k == _ClipKind.none ? null : _ShapeClipper(k, o, r),
+          clipBehavior: k == _ClipKind.none ? Clip.none : Clip.antiAlias,
+          child: Opacity(
+            opacity: opacity,
+            child: ImageFiltered(
+              enabled: blur > 0,
+              imageFilter: ui.ImageFilter.blur(sigmaX: blur + .01, sigmaY: blur + .01),
+              child: Transform(alignment: Alignment.center, transform: Matrix4.identity()..translate(tx, dy)..scale(scale), child: c),
+            ),
+          ),
+        );
+    return Stack(fit: StackFit.expand, children: <Widget>[
+      layer(child, clip, dx),
+      second ? layer(child, _ClipKind.right, -dx) : const SizedBox.shrink(),
+      over == null ? const SizedBox.shrink() : IgnorePointer(child: CustomPaint(painter: over)),
+    ]);
   }
 
   // ── lock content ──
   Widget _content(Size size, EdgeInsets pad, Prefs p) {
     final cardTop = size.height * .6;
+    _fpOrigin = Offset(.5, (size.height - pad.bottom - (p.lockShortcuts ? 150 : 60) - (_hasPass && !widget.preview ? 28 : 0) - 48) / size.height);
     return Stack(fit: StackFit.expand, children: <Widget>[
       const WallpaperLayer(),
       Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Colors.black.withAlpha(30), Colors.transparent, Colors.black.withAlpha(110)]))))
       ,
       _TimeBlock(shine: _shine, size: size, pad: pad),
       if (p.lockWidgets.isNotEmpty)
-        Positioned(left: 20, right: 20, top: size.height * (p.lockClock == LockClockStyle.glass ? .56 : .46) - (p.lockNotifs ? 36 : 0), height: 86, child: _widgetRow(p)),
-      if (p.lockNotifs) Positioned(left: 14, right: 14, top: cardTop + (p.lockWidgets.isNotEmpty ? 56 : 0), child: _NotifStack(apps: widget.apps)),
+        Positioned(left: 20, right: 20, top: _widgetTop(size, pad, p), height: p.lockWidgetsH, child: _widgetRow(p)),
+      if (p.lockNotifs) Positioned(left: 14, right: 14, top: math.max(cardTop, p.lockWidgets.isNotEmpty ? _widgetTop(size, pad, p) + p.lockWidgetsH + 10 : 0.0), child: _NotifStack(apps: widget.apps)),
       if (p.lockFingerprint || (!p.lockSwipe && !_hasPass))
         Positioned(
           left: 0,
@@ -190,12 +250,13 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                 animation: _scan,
                 builder: (context, _) {
                   final v = _scan.value;
+                  final col = scanEffectColor(_fx);
                   return SizedBox(
                     width: 96,
                     height: 96,
-                    child: Stack(alignment: Alignment.center, children: <Widget>[
-                      if (v > 0) CustomPaint(size: const Size(96, 96), painter: _ScanPainter(v)),
-                      Icon(Icons.fingerprint_rounded, size: 70, color: Color.lerp(Colors.white, const Color(0xFF7CFFB2), v)),
+                    child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: <Widget>[
+                      if (v > 0) Positioned(left: -120, top: -120, width: 336, height: 336, child: IgnorePointer(child: CustomPaint(painter: ScanEffectPainter(_fx, v)))),
+                      Transform.scale(scale: 1 + .08 * math.sin(v * math.pi), child: Icon(Icons.fingerprint_rounded, size: 70, color: Color.lerp(Colors.white, col, math.sin(v * math.pi).clamp(0.0, 1.0).toDouble()))),
                     ]),
                   );
                 },
@@ -218,17 +279,44 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       if (p.lockShortcuts) Positioned(left: 22, right: 22, bottom: pad.bottom + 34, child: _shortcuts()),
       if (_keypad && !widget.preview)
         Positioned.fill(
-          child: _PasscodePad(
-            onCancel: () => setState(() => _keypad = false),
-            onSuccess: () {
-              setState(() => _keypad = false);
-              _origin = const Offset(.5, .6);
-              play(Prefs.i.lockAnim);
-            },
-          ),
+          child: Stack(fit: StackFit.expand, children: <Widget>[
+            ClipRect(child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 24, sigmaY: 24), child: Container(color: Colors.black.withAlpha(110)))),
+            Padding(
+              padding: EdgeInsets.fromLTRB(0, pad.top + 70, 0, pad.bottom + 18),
+              child: PasscodePad(
+                title: 'Enter passcode',
+                onCancel: () => setState(() => _keypad = false),
+                lockProbe: LockPasscode.i.lockedFor,
+                onSubmit: (pin) async {
+                  if (await LockPasscode.i.verify(pin)) return const PadResult(true);
+                  final l = await LockPasscode.i.lockedFor();
+                  final left = await LockPasscode.i.triesLeft();
+                  return PadResult(false, l > 0 ? 'Too many attempts' : 'Wrong passcode · $left tries left', l);
+                },
+                onDone: () {
+                  setState(() => _keypad = false);
+                  _origin = const Offset(.5, .6);
+                  play(Prefs.i.lockAnim);
+                },
+              ),
+            ),
+          ]),
         ),
       Positioned(bottom: pad.bottom + 10, left: size.width * .3, right: size.width * .3, child: Container(height: 5, decoration: BoxDecoration(color: Colors.white.withAlpha(150), borderRadius: BorderRadius.circular(3)))),
     ]);
+  }
+
+  double _widgetTop(Size size, EdgeInsets pad, Prefs p) {
+    if (!p.lockWidgetsAuto) return (size.height * p.lockWidgetsY).clamp(pad.top + 40, size.height - 260).toDouble();
+    final k = p.lockClockSize;
+    final bottom = switch (p.lockClock) {
+      LockClockStyle.glass => pad.top + 110 + size.height * .4 * k,
+      LockClockStyle.wide => pad.top + 120 + 104 * k * 1.1,
+      LockClockStyle.minimal => pad.top + 130 + 96 * k,
+      LockClockStyle.bold => pad.top + 90 + 234 * k,
+      LockClockStyle.analog => pad.top + 130 + math.min(size.width * .62, 260.0) * k,
+    };
+    return (bottom + 18).clamp(pad.top + 40, size.height - 260).toDouble();
   }
 
   Widget _widgetRow(Prefs p) {
@@ -236,7 +324,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     final cfgAll = p.lockWidgetCfg;
     return Row(children: <Widget>[
       for (var i = 0; i < kinds.length; i++) ...<Widget>[
-        if (i > 0) const SizedBox(width: 8),
+        if (i > 0) SizedBox(width: p.lockWidgetsGap),
         Expanded(
           child: BuiltinWidget(
             item: HomeItem(id: 'lock_${kinds[i]}', type: HomeItemType.builtin, page: 0, x: 0, y: 0, width: kinds.length == 1 ? 3 : 2, height: 1, kind: kinds[i], config: cfgAll[kinds[i]] is Map ? Map<String, dynamic>.from(cfgAll[kinds[i]] as Map) : null),
@@ -571,23 +659,32 @@ class _NotifStack extends StatelessWidget {
 }
 
 // ───────────────────────── painters / clippers ─────────────────────────
-class _HoleClipper extends CustomClipper<Path> {
-  _HoleClipper(this.c, this.r);
+enum _ClipKind { none, hole, left, right }
+
+class _ShapeClipper extends CustomClipper<Path> {
+  _ShapeClipper(this.k, this.c, this.r);
+  final _ClipKind k;
   final Offset c;
   final double r;
   @override
-  Path getClip(Size size) => Path.combine(PathOperation.difference, Path()..addRect(Offset.zero & size), Path()..addOval(Rect.fromCircle(center: c, radius: math.max(0.0, r))));
-  @override
-  bool shouldReclip(covariant _HoleClipper old) => old.r != r || old.c != c;
-}
+  Path getClip(Size s) {
+    switch (k) {
+      case _ClipKind.hole:
+        return Path()
+          ..fillType = PathFillType.evenOdd
+          ..addRect(Offset.zero & s)
+          ..addOval(Rect.fromCircle(center: c, radius: r));
+      case _ClipKind.left:
+        return Path()..addRect(Rect.fromLTWH(0, 0, s.width / 2, s.height));
+      case _ClipKind.right:
+        return Path()..addRect(Rect.fromLTWH(s.width / 2, 0, s.width / 2, s.height));
+      case _ClipKind.none:
+        return Path()..addRect(Offset.zero & s);
+    }
+  }
 
-class _HalfClipper extends CustomClipper<Rect> {
-  _HalfClipper(this.left);
-  final bool left;
   @override
-  Rect getClip(Size s) => left ? Rect.fromLTWH(0, 0, s.width / 2, s.height) : Rect.fromLTWH(s.width / 2, 0, s.width / 2, s.height);
-  @override
-  bool shouldReclip(covariant _HalfClipper old) => false;
+  bool shouldReclip(covariant _ShapeClipper old) => old.r != r || old.c != c || old.k != k;
 }
 
 class _RipplePainter extends CustomPainter {
@@ -640,155 +737,3 @@ class _EclipsePainter extends CustomPainter {
   bool shouldRepaint(covariant _EclipsePainter old) => old.t != t;
 }
 
-class _ScanPainter extends CustomPainter {
-  _ScanPainter(this.v);
-  final double v;
-  @override
-  void paint(Canvas canvas, Size s) {
-    final c = s.center(Offset.zero);
-    canvas.drawCircle(c, 40 + 8 * v, Paint()..style = PaintingStyle.stroke..strokeWidth = 3..color = const Color(0xFF7CFFB2).withAlpha(((1 - v) * 200).round()));
-    final y = s.height * (.2 + .6 * (v < .5 ? v * 2 : 2 - v * 2));
-    canvas.drawLine(Offset(s.width * .2, y), Offset(s.width * .8, y), Paint()..color = const Color(0xFF7CFFB2).withAlpha(200)..strokeWidth = 2.5..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
-  }
-
-  @override
-  bool shouldRepaint(covariant _ScanPainter old) => old.v != v;
-}
-
-
-// ───────────────────────── passcode pad ─────────────────────────
-class _PasscodePad extends StatefulWidget {
-  const _PasscodePad({required this.onSuccess, required this.onCancel});
-  final VoidCallback onSuccess;
-  final VoidCallback onCancel;
-  @override
-  State<_PasscodePad> createState() => _PasscodePadState();
-}
-
-class _PasscodePadState extends State<_PasscodePad> with SingleTickerProviderStateMixin {
-  String _pin = '';
-  String _msg = '';
-  int _lock = 0;
-  bool _checking = false;
-  late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
-
-  @override
-  void initState() {
-    super.initState();
-    _tick();
-  }
-
-  @override
-  void dispose() {
-    _shake.dispose();
-    super.dispose();
-  }
-
-  Future<void> _tick() async {
-    final l = await LockPasscode.i.lockedFor();
-    if (!mounted) return;
-    setState(() => _lock = l);
-    if (l > 0) Future<void>.delayed(const Duration(seconds: 1), _tick);
-  }
-
-  Future<void> _submit() async {
-    if (_checking || _pin.length < 4) return;
-    _checking = true;
-    final ok = await LockPasscode.i.verify(_pin);
-    _checking = false;
-    if (!mounted) return;
-    if (ok) {
-      widget.onSuccess();
-      return;
-    }
-    Haptic.medium();
-    _shake.forward(from: 0);
-    await _tick();
-    final left = await LockPasscode.i.triesLeft();
-    if (!mounted) return;
-    setState(() {
-      _pin = '';
-      _msg = _lock > 0 ? 'Too many attempts' : 'Wrong passcode. $left tries left';
-    });
-  }
-
-  void _press(String d) {
-    if (_lock > 0 || _pin.length >= 6) return;
-    Haptic.tap();
-    setState(() {
-      _pin += d;
-      _msg = '';
-    });
-    // auto-submit at 6 digits; 4 and 5 digit codes use the OK button
-    if (_pin.length == 6) _submit();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final pad = MediaQuery.paddingOf(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {},
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          child: Container(
-            color: Colors.black.withAlpha(110),
-            padding: EdgeInsets.only(top: pad.top + 60, bottom: pad.bottom + 18),
-            child: DefaultTextStyle(
-              style: const TextStyle(color: Colors.white, decoration: TextDecoration.none),
-              child: Column(children: <Widget>[
-                const Text('Enter passcode', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 22),
-                AnimatedBuilder(
-                  animation: _shake,
-                  builder: (context, child) => Transform.translate(offset: Offset(math.sin(_shake.value * math.pi * 6) * 12 * (1 - _shake.value), 0), child: child),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-                    for (var k = 0; k < 6; k++)
-                      AnimatedContainer(duration: const Duration(milliseconds: 150), margin: const EdgeInsets.symmetric(horizontal: 7), width: 14, height: 14, decoration: BoxDecoration(shape: BoxShape.circle, color: k < _pin.length ? Colors.white : Colors.white.withAlpha(30), border: Border.all(color: Colors.white54, width: .8))),
-                  ]),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(height: 20, child: Text(_lock > 0 ? 'Locked. Try again in ${_lock}s' : _msg, style: TextStyle(color: _lock > 0 ? const Color(0xFFFF7A70) : Colors.white70, fontSize: 14))),
-                const Spacer(),
-                for (final row in const <List<String>>[<String>['1', '2', '3'], <String>['4', '5', '6'], <String>['7', '8', '9'], <String>['x', '0', 'ok']])
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[for (final k in row) _key(k)]),
-                  ),
-                const SizedBox(height: 8),
-                GestureDetector(
-                  onTap: () {
-                    if (_pin.isNotEmpty) {
-                      setState(() => _pin = _pin.substring(0, _pin.length - 1));
-                    } else {
-                      widget.onCancel();
-                    }
-                  },
-                  child: Padding(padding: const EdgeInsets.all(10), child: Text(_pin.isEmpty ? 'Cancel' : 'Delete', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _key(String k) {
-    final special = k == 'x' || k == 'ok';
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: GestureDetector(
-        onTap: k == 'x' ? null : (k == 'ok' ? _submit : () => _press(k)),
-        child: Container(
-          width: 76,
-          height: 76,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: k == 'x' ? Colors.transparent : Colors.white.withAlpha(special ? 60 : 34), border: k == 'x' ? null : Border.all(color: Colors.white24, width: .8)),
-          child: k == 'x' ? const SizedBox.shrink() : (k == 'ok' ? const Icon(Icons.check_rounded, size: 30) : Text(k, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w400))),
-        ),
-      ),
-    );
-  }
-}

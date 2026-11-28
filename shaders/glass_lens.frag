@@ -25,6 +25,9 @@ uniform float uTouchY;
 uniform float uTouchAmt;    // 0..1 press amount
 uniform float uUltra;       // 1.0 = dispersion + extra taps
 uniform float uDpr;
+uniform float uCurve;       // 0..1 lens profile: 0 soft bevel, 1 steep convex
+uniform float uShade;       // 0..1 inner depth shading + sheen
+uniform float uMagnify;     // 0..1 magnification of the flat centre
 
 out vec4 fragColor;
 
@@ -78,12 +81,16 @@ void main() {
 
   float bez = max(uBezel, 1.0);
   float t = clamp(1.0 - depth / bez, 0.0, 1.0);        // 1 at the edge, 0 inside the rim
-  float lens = t * t * (3.0 - 2.0 * t);
-  float disp = uRefraction * bez * (0.12 + 0.88 * lens);
+  // convex lens profile: slope grows towards the rim, steeper with uCurve
+  float pw = mix(3.2, 1.15, clamp(uCurve, 0.0, 1.0));
+  float slope = pow(t, pw);
+  float cap = sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0));   // circular bezel, steep at the very edge
+  float bend = mix(slope, cap, 0.35 * uCurve);
+  float disp = uRefraction * bez * 1.25 * bend;
 
   // sample position: rays bend so the rim shows content from further inside
-  vec2 sp = p - n * disp * t;
-  sp = sp * (1.0 - 0.025 * uRefraction);                 // slight overall magnification
+  vec2 sp = p - n * disp * step(0.0001, t);
+  sp = sp * (1.0 - (0.02 * uRefraction + 0.10 * uMagnify) * (1.0 - t));   // centre magnification
 
   // animated flow distortion
   if (uFlow > 0.001) {
@@ -121,13 +128,20 @@ void main() {
   // specular rim: a lit edge facing the light, a dimmer one opposite
   vec2 L = vec2(cos(uLight), -sin(uLight));
   float facing = dot(n, L);
-  float rim = exp(-depth / (1.7 * uDpr));
-  float wide = exp(-depth / (bez * 0.6));
-  float s1 = pow(max(facing, 0.0), 1.6);
-  float s2 = pow(max(-facing, 0.0), 2.5) * 0.45;
-  float spec = (s1 + s2) * (rim * 1.0 + wide * 0.16) * uSpecular;
+  float rim = exp(-depth / (1.4 * uDpr));
+  float wide = exp(-depth / (bez * 0.55));
+  float s1 = pow(max(facing, 0.0), 2.2);
+  float s2 = pow(max(-facing, 0.0), 3.0) * 0.5;
+  float spec = (s1 + s2) * (rim * 1.05 + wide * 0.2) * uSpecular;
   col += vec3(spec);
-  col += vec3(0.08) * rim * uSpecular;                 // fresnel hairline all around
+  col += vec3(0.09) * rim * uSpecular;                 // fresnel hairline all around
+
+  // inner depth: shadowed far side, glowing lit side, soft top sheen
+  float deep = exp(-depth / (bez * 1.3));
+  col *= 1.0 - uShade * 0.22 * deep * max(-facing * 0.5 + 0.5, 0.0) * 0.8;
+  col += vec3(uShade * 0.10) * wide * max(facing, 0.0);
+  float vy = clamp((p.y + hs.y) / max(uSize.y, 1.0), 0.0, 1.0);
+  col += vec3(uShade * 0.045) * (1.0 - vy) * (1.0 - vy);
   col += vec3(0.05) * uTouchAmt;                       // press glow
 
   fragColor = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);

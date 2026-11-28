@@ -84,7 +84,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   late final AnimationController _search = AnimationController(vsync: this);
   late final AnimationController _cc = AnimationController(vsync: this);
   late final AnimationController _nc = AnimationController(vsync: this);
-  late final AnimationController _jiggle = AnimationController(vsync: this, duration: const Duration(milliseconds: 260))..repeat();
+  late final AnimationController _jiggle = AnimationController(vsync: this, duration: const Duration(milliseconds: 260));
   final PageController _pager = PageController();
   final ValueNotifier<double> _pageOffset = ValueNotifier<double>(0);
   final GlobalKey<LaunchOverlayState> _launchKey = GlobalKey<LaunchOverlayState>();
@@ -102,6 +102,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   ({String id, Rect rect})? _folder;
   bool _picker = false;
   bool _locked = Prefs.i.lockEnabled;
+  bool _unlocking = false;
   bool _homeMenu = false;
   late final AnimationController _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   Offset _waveOrigin = Offset.zero;
@@ -174,6 +175,11 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   }
 
   void _onEngine() {
+    if (homeEngine.editMode) {
+      if (!_jiggle.isAnimating) _jiggle.repeat();
+    } else if (_jiggle.isAnimating) {
+      _jiggle.stop();
+    }
     if (mounted) setState(() {});
   }
 
@@ -828,7 +834,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
               }
               return w;
             },
-            child: homeLayer,
+            child: TickerMode(enabled: !(_locked && !_unlocking), child: Offstage(offstage: _locked && !_unlocking, child: homeLayer)),
           ),
           _editBar(pad),
           _gated(_drawer, () => AppDrawer(
@@ -872,9 +878,16 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
             Positioned.fill(
               child: LockScreen(
                 apps: _apps,
-                onUnlocked: () => setState(() => _locked = false),
+                onUnlockStart: () => setState(() => _unlocking = true),
+                onUnlocked: () => setState(() {
+                  _locked = false;
+                  _unlocking = false;
+                }),
                 onApp: (a) {
-                  setState(() => _locked = false);
+                  setState(() {
+                    _locked = false;
+                    _unlocking = false;
+                  });
                   WidgetsBinding.instance.addPostFrameCallback((_) => _launch(a, Rect.fromCenter(center: Offset(size.width / 2, size.height / 2), width: 60, height: 60)));
                 },
               ),

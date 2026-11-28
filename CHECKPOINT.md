@@ -11,3 +11,12 @@ animations + lock settings. New dependency: video_player. Native: SystemBridge.p
 
 # v0.11
 Lock passcode (lib/lock/lock_passcode.dart, PBKDF2 + secure storage + lockout, keypad on lock screen, set/change/remove in lock settings). Notes, media, search, countdown, year, focus timer widgets now adaptive. Still uncompiled.
+
+## v0.12 (uncompiled)
+- Lock crash fix: no GlobalKey (LockController), constant-structure unlock wrapper.
+- Designed passcode keypad (lib/lock/passcode_ui.dart, passcode_setup.dart).
+- Fingerprint effects: flames, liquid, sparkle, electric, nebula (lib/lock/scan_effects.dart, pref lockScan).
+- Perf: home offstage while locked, jiggle only in edit mode, animated wallpaper off by default, lock shine ultra-only.
+- TODO next: islands rework (own feel per island, no bobbing 2nd bubble, centered icons), real liquid glass shader + controls.
+- v0.12.1: lock widgets auto-placed under clock; position/height/spacing/order controls
+- v0.13: islands (no hovering bubble, centered content, per-island spring feel), glass shader v2 (convex lens profile, shading) + controls glassCurve/glassShade/glassMagnify (uniforms appended after uDpr).

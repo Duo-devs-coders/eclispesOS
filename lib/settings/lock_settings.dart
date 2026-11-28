@@ -3,6 +3,8 @@ import '../core/native.dart';
 import '../core/prefs.dart';
 import '../lock/lock_passcode.dart';
 import '../lock/lock_screen.dart';
+import '../lock/passcode_setup.dart';
+import '../lock/scan_effects.dart';
 import 'settings_ui.dart';
 
 class LockSettingsPage extends StatefulWidget {
@@ -13,62 +15,23 @@ class LockSettingsPage extends StatefulWidget {
 }
 
 class _LockSettingsPageState extends State<LockSettingsPage> {
-  final GlobalKey<LockScreenState> _key = GlobalKey<LockScreenState>();
+  final LockController _ctl = LockController();
 
-  Future<String?> _askPin(String title, {String? hint}) {
-    final c = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text(title),
-        content: TextField(controller: c, autofocus: true, obscureText: true, keyboardType: TextInputType.number, maxLength: 6, decoration: InputDecoration(hintText: hint ?? '4 to 6 digits', counterText: ''), onSubmitted: (v) => Navigator.pop(d, v)),
-        actions: <Widget>[TextButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('OK'))],
-      ),
-    );
-  }
-
-  void _toast(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-
-  bool _valid(String? v) => v != null && RegExp(r'^\d{4,6}$').hasMatch(v);
-
-  Future<void> _setPasscode(bool has) async {
-    if (has) {
-      final cur = await _askPin('Current passcode');
-      if (cur == null) return;
-      if (!await LockPasscode.i.verify(cur)) {
-        _toast(await LockPasscode.i.lockedFor() > 0 ? 'Too many attempts. Try later' : 'Wrong passcode');
-        return;
-      }
-    }
-    final a = await _askPin('New passcode');
-    if (a == null) return;
-    if (!_valid(a)) {
-      _toast('Use 4 to 6 digits');
-      return;
-    }
-    final b = await _askPin('Confirm passcode');
-    if (b != a) {
-      _toast('Passcodes did not match');
-      return;
-    }
-    await LockPasscode.i.set(a);
-    if (mounted) {
+  Future<void> _flow(PasscodeMode m, String done) async {
+    final ok = await Navigator.of(context).push<bool>(PageRouteBuilder<bool>(
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 320),
+      pageBuilder: (_, __, ___) => PasscodeSetupPage(mode: m),
+      transitionsBuilder: (_, a, __, c) => FadeTransition(opacity: a, child: c),
+    ));
+    if (ok == true && mounted) {
       setState(() {});
-      _toast('Passcode saved');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
     }
   }
 
-  Future<void> _removePasscode() async {
-    final cur = await _askPin('Current passcode');
-    if (cur == null) return;
-    if (await LockPasscode.i.verify(cur)) {
-      await LockPasscode.i.remove();
-      if (mounted) setState(() {});
-      _toast('Passcode removed');
-    } else {
-      _toast(await LockPasscode.i.lockedFor() > 0 ? 'Too many attempts. Try later' : 'Wrong passcode');
-    }
-  }
+  Future<void> _setPasscode(bool has) => _flow(has ? PasscodeMode.change : PasscodeMode.set, 'Passcode saved');
+  Future<void> _removePasscode() => _flow(PasscodeMode.remove, 'Passcode removed');
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +58,7 @@ class _LockSettingsPageState extends State<LockSettingsPage> {
                       height: 844,
                       child: MediaQuery(
                         data: mq.copyWith(size: const Size(390, 844), padding: const EdgeInsets.fromLTRB(0, 40, 0, 16)),
-                        child: LockScreen(key: _key, preview: true, apps: widget.apps, onUnlocked: () {}),
+                        child: LockScreen(controller: _ctl, preview: true, apps: widget.apps, onUnlocked: () {}),
                       ),
                     ),
                   ),
@@ -167,6 +130,34 @@ class _LockSettingsPageState extends State<LockSettingsPage> {
                     ),
                 ]),
               ),
+              for (var i = 1; i < p.lockWidgets.length; i++)
+                SettingsTile(
+                  title: 'Move ${p.lockWidgets[i] == 'yearprogress' ? 'year' : p.lockWidgets[i]} earlier',
+                  icon: Icons.swap_horiz_rounded,
+                  onTap: () {
+                    final l = List<String>.from(p.lockWidgets);
+                    final x = l.removeAt(i);
+                    l.insert(i - 1, x);
+                    p.lockWidgets = l;
+                  },
+                ),
+              SettingsSwitch(title: 'Auto position', subtitle: 'Sits right under the clock, never on top of it', value: p.lockWidgetsAuto, onChanged: (v) => p.lockWidgetsAuto = v),
+              if (!p.lockWidgetsAuto) SettingsSlider(title: 'Vertical position', value: p.lockWidgetsY, min: .15, max: .85, onChanged: (v) => p.lockWidgetsY = v),
+              SettingsSlider(title: 'Widget height', value: p.lockWidgetsH, min: 64, max: 150, onChanged: (v) => p.lockWidgetsH = v),
+              SettingsSlider(title: 'Spacing', value: p.lockWidgetsGap, min: 0, max: 20, onChanged: (v) => p.lockWidgetsGap = v),
+            ]),
+            SettingsGroup(title: 'Fingerprint effect', footer: 'Plays around the fingerprint when you tap it, then the unlock animation follows.', children: <Widget>[
+              for (final e in ScanEffect.values)
+                SettingsTile(
+                  title: scanEffectLabel(e),
+                  icon: Icons.auto_awesome_rounded,
+                  iconColor: scanEffectColor(e),
+                  trailing: p.lockScan == e ? const Icon(Icons.check_rounded) : null,
+                  onTap: () {
+                    p.lockScan = e;
+                    _ctl.scan(e);
+                  },
+                ),
             ]),
             SettingsGroup(title: 'Unlock animation', children: <Widget>[
               SettingsChoice<UnlockAnim>(
@@ -176,10 +167,10 @@ class _LockSettingsPageState extends State<LockSettingsPage> {
                 options: <UnlockAnim, String>{for (final a in UnlockAnim.values) a: unlockAnimLabel(a)},
                 onChanged: (v) {
                   p.lockAnim = v;
-                  _key.currentState?.play(v);
+                  _ctl.play(v);
                 },
               ),
-              SettingsTile(title: 'Replay', icon: Icons.play_arrow_rounded, iconColor: const Color(0xFF34C759), onTap: () => _key.currentState?.play(p.lockAnim)),
+              SettingsTile(title: 'Replay', icon: Icons.play_arrow_rounded, iconColor: const Color(0xFF34C759), onTap: () => _ctl.play(p.lockAnim)),
             ]),
           ],
         );

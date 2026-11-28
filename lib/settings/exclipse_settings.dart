@@ -227,6 +227,9 @@ class _ExclipseSettingsPageState extends State<ExclipseSettingsPage> {
       SettingsGroup(title: 'Lens', children: <Widget>[
         SettingsSlider(title: 'Refraction', value: p.glassRefraction, min: 0, max: 1.2, onChanged: (v) => p.glassRefraction = v),
         SettingsSlider(title: 'Edge thickness', value: p.glassBezel, min: 4, max: 40, display: '${p.glassBezel.round()} dp', onChanged: (v) => p.glassBezel = v),
+        SettingsSlider(title: 'Lens curvature', value: p.glassCurve, min: 0, max: 1, onChanged: (v) => p.glassCurve = v),
+        SettingsSlider(title: 'Centre magnify', value: p.glassMagnify, min: 0, max: 1, onChanged: (v) => p.glassMagnify = v),
+        SettingsSlider(title: 'Depth shading', value: p.glassShade, min: 0, max: 1, onChanged: (v) => p.glassShade = v),
         SettingsSlider(title: 'Chromatic dispersion', value: p.glassDispersion, min: 0, max: 1, onChanged: (v) => p.glassDispersion = v),
         SettingsSlider(title: 'Flow distortion', value: p.glassFlow, min: 0, max: 1, onChanged: (v) => p.glassFlow = v),
         SettingsSwitch(title: 'Touch lens', subtitle: 'Glass bulges under your finger', value: p.glassTouchLens, onChanged: (v) => p.glassTouchLens = v),

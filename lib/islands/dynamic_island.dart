@@ -31,7 +31,6 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
   late final SpringValue _gap = SpringValue(this, 0);
   late final SpringValue _below = SpringValue(this, 0);
   late final SpringValue _appear = SpringValue(this, 0);
-  late final AnimationController _bob = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
 
   bool _expanded = false;
   String? _lastPrimary;
@@ -66,7 +65,6 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     _gap.dispose();
     _below.dispose();
     _appear.dispose();
-    _bob.dispose();
     super.dispose();
   }
 
@@ -126,15 +124,13 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     }
     _targetW = w;
     _targetH = h;
-    _w.to(w, stiffness: IslandMotion.k(290), damping: IslandMotion.d(22, 290));
-    _h.to(h, stiffness: IslandMotion.k(290), damping: IslandMotion.d(22, 290));
+    _w.to(w, stiffness: IslandMotion.k(340), damping: IslandMotion.d(21, 340));
+    _h.to(h, stiffness: IslandMotion.k(260), damping: IslandMotion.d(17, 260));
     _r.to(r, stiffness: IslandMotion.k(290), damping: IslandMotion.d(22, 290));
-    _gap.to(sec != null ? IslandMotion.gap : 0, stiffness: IslandMotion.k(170), damping: IslandMotion.d(13, 170));
+    _gap.to(sec != null ? IslandMotion.gap : 0, stiffness: IslandMotion.k(220), damping: IslandMotion.d(26, 220));
     _below.to((_mode == _M.alert || _mode == _M.expanded) ? 1 : 0, stiffness: IslandMotion.k(240), damping: IslandMotion.d(20, 240));
     _appear.to((prim != null || Prefs.i.islandIdle) ? 1 : 0, stiffness: IslandMotion.k(300), damping: IslandMotion.d(30, 300));
 
-    if (sec != null && !_bob.isAnimating) _bob.repeat();
-    if (sec == null && _gap.value < .02 && _bob.isAnimating) _bob.stop();
   }
 
   void _collapse() {
@@ -170,7 +166,6 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
       _gap.listenable,
       _below.listenable,
       _appear.listenable,
-      _bob,
     ]);
     return Material(
       type: MaterialType.transparency,
@@ -204,7 +199,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     final g = _gap.value;
     final e = _below.value.clamp(0.0, 1.0).toDouble();
     final sideDist = capR + r2 + 8 * s;
-    final bob = math.sin(_bob.value * 2 * math.pi) * 1.8 * s;
+    const bob = 0.0; // the second bubble sits still: no hovering
     final sideC = Offset(capC.dx + g * sideDist, capC.dy + bob);
     final belowC = Offset(island.right - 28 * s, island.bottom + r2 + 12 * s + bob);
     final bc = Offset.lerp(sideC, belowC, e)!;
@@ -256,7 +251,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(r),
                 child: OverflowBox(
-                  alignment: Alignment.topCenter,
+                  alignment: Alignment.center,
                   minWidth: 0,
                   maxWidth: _targetW,
                   minHeight: 0,
@@ -272,7 +267,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
                         child: ScaleTransition(scale: Tween<double>(begin: .92, end: 1).animate(anim), child: child),
                       ),
                       layoutBuilder: (cur, prev) => Stack(
-                        alignment: Alignment.topCenter,
+                        alignment: Alignment.center,
                         children: <Widget>[...prev, if (cur != null) cur],
                       ),
                       child: KeyedSubtree(key: ValueKey<String>('${_mode.name}-${prim.id}'), child: _content(prim)),
@@ -294,7 +289,8 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
             onTap: ctl.swapToSecondary,
             child: Opacity(
               opacity: ((g - .45) * 2).clamp(0.0, 1.0).toDouble(),
-              child: Center(
+              child: Align(
+                alignment: Alignment.center,
                 child: sec.progress >= 0 && sec.kind != ActivityKind.notification
                     ? RingProgress(value: sec.progress, size: bubbleR * 1.7, color: sec.accent, child: ActivityBadge(activity: sec, size: bubbleR * 1.0, circle: true))
                     : ActivityBadge(activity: sec, size: bubbleR * 1.35, circle: true),
