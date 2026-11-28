@@ -20,3 +20,5 @@ Lock passcode (lib/lock/lock_passcode.dart, PBKDF2 + secure storage + lockout, k
 - TODO next: islands rework (own feel per island, no bobbing 2nd bubble, centered icons), real liquid glass shader + controls.
 - v0.12.1: lock widgets auto-placed under clock; position/height/spacing/order controls
 - v0.13: islands (no hovering bubble, centered content, per-island spring feel), glass shader v2 (convex lens profile, shading) + controls glassCurve/glassShade/glassMagnify (uniforms appended after uDpr).
+- v0.14: Hyper-style dynamic island (flank capsules -> blob -> card stack), glass v3 (stronger refraction/dispersion on medium+ultra, vibrancy, sheen)
+- v0.15: DI back to flank-bubble style w/ swipe swap anim + drag spring-back; island controls panel (brightness/volume/torch/stopwatch, long-press top centre); Peel pin bigger

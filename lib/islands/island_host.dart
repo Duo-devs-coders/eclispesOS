@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/prefs.dart';
 import 'corona_island.dart';
 import 'dynamic_island.dart';
+import 'control_cards.dart';
 import 'island_controller.dart';
 import 'peel_island.dart';
 
@@ -22,6 +23,22 @@ class _IslandHostState extends State<IslandHost> {
 
   @override
   Widget build(BuildContext context) {
+    return Stack(fit: StackFit.expand, children: <Widget>[
+      ListenableBuilder(
+        listenable: Listenable.merge(<Listenable>[Prefs.i, IslandController.i]),
+        builder: (context, _) {
+          if (Prefs.i.island == IslandStyle.off || IslandController.i.primary != null || !ControlsPanel.any) return const SizedBox.shrink();
+          return Align(
+            alignment: Alignment(Prefs.i.islandOffsetX / 200, -1),
+            child: GestureDetector(behavior: HitTestBehavior.translucent, onLongPress: IslandController.i.showControls, child: SizedBox(width: 150, height: 52 + Prefs.i.islandOffsetY.clamp(0.0, 60.0).toDouble())),
+          );
+        },
+      ),
+      _island(),
+    ]);
+  }
+
+  Widget _island() {
     return ListenableBuilder(
       listenable: Prefs.i,
       builder: (context, _) {

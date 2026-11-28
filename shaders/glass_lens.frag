@@ -54,9 +54,9 @@ vec3 blurAt(vec2 pix, float rad, float rot) {
     return acc;
   }
   float tot = 1.0;
-  for (int i = 0; i < 9; i++) {
+  for (int i = 0; i < 12; i++) {
     float fi = float(i);
-    float rr = sqrt((fi + 0.5) / 9.0) * rad;
+    float rr = sqrt((fi + 0.5) / 12.0) * rad;
     float a = fi * 2.399963 + rot;
     acc += backdrop(pix + vec2(cos(a), sin(a)) * rr).rgb;
     tot += 1.0;
@@ -86,7 +86,7 @@ void main() {
   float slope = pow(t, pw);
   float cap = sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0));   // circular bezel, steep at the very edge
   float bend = mix(slope, cap, 0.35 * uCurve);
-  float disp = uRefraction * bez * 1.25 * bend;
+  float disp = uRefraction * bez * 1.9 * bend;
 
   // sample position: rays bend so the rim shows content from further inside
   vec2 sp = p - n * disp * step(0.0001, t);
@@ -111,18 +111,26 @@ void main() {
   float rot = ign(frag) * 6.2831853;
   vec2 base = hs + sp;
   vec3 col;
-  if (uUltra > 0.5 && uDispersion > 0.01 && t > 0.01) {
-    vec2 dir = -n * uDispersion * 0.07 * bez * t;
-    col.r = blurAt(base + dir, uBlur, rot).r;
-    col.g = blurAt(base, uBlur, rot).g;
-    col.b = blurAt(base - dir, uBlur, rot).b;
+  if (uDispersion > 0.01 && t > 0.01) {
+    // red and blue bend by different amounts along the surface normal
+    vec2 dir = -n * uDispersion * 0.30 * bez * pow(t, 1.4);
+    if (uUltra > 0.5) {
+      col.r = blurAt(base + dir, uBlur, rot).r;
+      col.g = blurAt(base, uBlur, rot).g;
+      col.b = blurAt(base - dir, uBlur, rot).b;
+    } else {
+      col.r = backdrop(base + dir).r;
+      col.g = blurAt(base, uBlur, rot).g;
+      col.b = backdrop(base - dir).b;
+    }
   } else {
     col = blurAt(base, uBlur, rot);
   }
 
   // saturation + tint
   float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(vec3(lum), col, uSat);
+  col = mix(vec3(lum), col, uSat * 1.12);
+  col = (col - 0.5) * 1.06 + 0.5 + 0.02;               // vibrancy: a touch of contrast and lift
   col = mix(col, vec3(uTintR, uTintG, uTintB), uTintA);
 
   // specular rim: a lit edge facing the light, a dimmer one opposite
@@ -142,6 +150,8 @@ void main() {
   col += vec3(uShade * 0.10) * wide * max(facing, 0.0);
   float vy = clamp((p.y + hs.y) / max(uSize.y, 1.0), 0.0, 1.0);
   col += vec3(uShade * 0.045) * (1.0 - vy) * (1.0 - vy);
+  float diag = (p.x / max(uSize.x, 1.0)) * 0.6 + vy;
+  col += vec3(uShade * 0.05) * smoothstep(0.05, 0.0, abs(diag - 0.45)); // soft glossy streak
   col += vec3(0.05) * uTouchAmt;                       // press glow
 
   fragColor = vec4(clamp(col, vec3(0.0), vec3(1.0)), 1.0);

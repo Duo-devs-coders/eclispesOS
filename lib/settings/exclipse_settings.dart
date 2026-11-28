@@ -368,6 +368,15 @@ class _ExclipseSettingsPageState extends State<ExclipseSettingsPage> {
         SettingsSwitch(title: 'Hide notification content', subtitle: 'Show only the app name', value: p.islandHideContent, onChanged: (v) => p.islandHideContent = v),
         SettingsSwitch(title: 'Music activity', value: p.islandMedia, onChanged: (v) => p.islandMedia = v),
         SettingsSwitch(title: 'Charging activity', value: p.islandCharging, onChanged: (v) => p.islandCharging = v),
+      ]),
+      SettingsGroup(title: 'Island controls', footer: 'Long-press the top-centre of the screen (when no island is showing) to open the control panel. Switch each function on or off here.', children: <Widget>[
+        SettingsTile(title: 'Open controls now', icon: Icons.tune_rounded, iconColor: const Color(0xFF0A84FF), onTap: () => IslandController.i.showControls()),
+        SettingsSwitch(title: 'Brightness slider', value: p.fnBrightness, onChanged: (v) => p.fnBrightness = v),
+        SettingsSwitch(title: 'Volume slider', value: p.fnVolume, onChanged: (v) => p.fnVolume = v),
+        SettingsSwitch(title: 'Flashlight', value: p.fnTorch, onChanged: (v) => p.fnTorch = v),
+        SettingsSwitch(title: 'Stopwatch', value: p.fnStopwatch, onChanged: (v) => p.fnStopwatch = v),
+      ]),
+      SettingsGroup(title: 'More', children: <Widget>[
         SettingsSlider(title: 'Alert duration', value: p.islandAlertSeconds, min: 2, max: 10, display: '${p.islandAlertSeconds.toStringAsFixed(1)} s', onChanged: (v) => p.islandAlertSeconds = v),
       ]),
     ];

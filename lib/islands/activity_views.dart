@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/native.dart';
+import 'control_cards.dart';
 import 'island_controller.dart';
 import 'island_parts.dart';
 import 'notification_hub.dart';
@@ -23,6 +24,9 @@ class ActivityCompact extends StatelessWidget {
         break;
       case ActivityKind.progress:
         trailing = RingProgress(value: activity.progress, size: 20, color: activity.accent);
+        break;
+      case ActivityKind.control:
+        trailing = const Icon(Icons.tune_rounded, size: 16, color: Colors.white70);
         break;
       case ActivityKind.notification:
         trailing = Container(
@@ -92,6 +96,8 @@ class ActivityExpanded extends StatelessWidget {
         return _media();
       case ActivityKind.charging:
         return _charging();
+      case ActivityKind.control:
+        return const ControlsPanel();
       case ActivityKind.progress:
       case ActivityKind.notification:
         return _notification();

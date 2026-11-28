@@ -130,7 +130,7 @@ class _LiquidGlassState extends State<LiquidGlass> with SingleTickerProviderStat
           f(widget.radius * dpr);
           f(params.refraction * (widget.level == GlassLevel.sheet ? .6 : 1));
           f(params.bezel * dpr);
-          f(ultra ? params.dispersion : 0);
+          f(tier != GlassTier.light && widget.level != GlassLevel.sheet ? params.dispersion : 0);
           f(params.specular);
           f(params.lightAngle);
           f(params.blur * dpr * (tier == GlassTier.ultra ? 1 : .8));

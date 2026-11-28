@@ -7,7 +7,7 @@ import '../core/native.dart';
 import '../core/prefs.dart';
 import 'notification_hub.dart';
 
-enum ActivityKind { notification, media, charging, progress }
+enum ActivityKind { notification, media, charging, progress, control }
 
 @immutable
 class IslandActivity {
@@ -82,6 +82,26 @@ class IslandController extends ChangeNotifier {
         announce: true,
       );
     });
+  }
+
+  /// Opens the control panel (brightness, volume, flashlight, stopwatch) as an activity.
+  void showControls() {
+    if (!(Prefs.i.fnBrightness || Prefs.i.fnVolume || Prefs.i.fnTorch || Prefs.i.fnStopwatch)) return;
+    if (_entries.containsKey('ctl')) {
+      dismiss('ctl');
+      return;
+    }
+    Haptic.medium();
+    _add(
+      _Entry(
+        const IslandActivity(id: 'ctl', kind: ActivityKind.control, title: 'Controls', subtitle: '', accent: Color(0xFFFFFFFF), glyph: Icons.tune_rounded),
+        priority: 9,
+        lifetime: const Duration(seconds: 25),
+      ),
+      announce: false,
+    );
+    _pinnedId = 'ctl';
+    notifyListeners();
   }
 
   void _onHub() {
@@ -180,7 +200,7 @@ class IslandController extends ChangeNotifier {
         if (r != 0) return r;
         return b.created.compareTo(a.created);
       });
-    return list.take(2).map((e) => e.activity).toList();
+    return list.take(4).map((e) => e.activity).toList();
   }
 
   IslandActivity? get primary {

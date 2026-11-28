@@ -8,6 +8,7 @@ import 'island_controller.dart';
 import 'island_motion.dart';
 import 'island_parts.dart';
 import 'notification_hub.dart';
+import 'control_cards.dart';
 
 enum _M { idle, compact, alert, expanded }
 
@@ -31,6 +32,10 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
   late final SpringValue _gap = SpringValue(this, 0);
   late final SpringValue _below = SpringValue(this, 0);
   late final SpringValue _appear = SpringValue(this, 0);
+  late final SpringValue _dx = SpringValue(this, 0);
+  late final SpringValue _dy = SpringValue(this, 0);
+  late final SpringValue _swap = SpringValue(this, 0);
+  IslandActivity? _swapOld;
 
   bool _expanded = false;
   String? _lastPrimary;
@@ -65,6 +70,9 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     _gap.dispose();
     _below.dispose();
     _appear.dispose();
+    _dx.dispose();
+    _dy.dispose();
+    _swap.dispose();
     super.dispose();
   }
 
@@ -79,7 +87,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     final prim = ctl.primary;
     final sec = ctl.secondary;
     if (prim?.id != _lastPrimary) {
-      if (!ctl.alerting) _expanded = false;
+      if (!ctl.alerting) _expanded = prim?.kind == ActivityKind.control;
       _lastPrimary = prim?.id;
     }
     if (prim == null) _expanded = false;
@@ -118,7 +126,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
       case _M.expanded:
         w = math.min(_sw - 16, 376.0);
         final k = prim?.kind;
-        h = k == ActivityKind.media ? 190 : (k == ActivityKind.charging ? 124 : 172);
+        h = k == ActivityKind.media ? 190 : (k == ActivityKind.charging ? 124 : (k == ActivityKind.control ? ControlsPanel.height() : 172));
         r = 44;
         break;
     }
@@ -146,6 +154,20 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     _onChange();
   }
 
+  void _springBack() {
+    _dx.to(0, stiffness: IslandMotion.k(260), damping: IslandMotion.d(19, 260));
+    _dy.to(0, stiffness: IslandMotion.k(260), damping: IslandMotion.d(19, 260));
+  }
+
+  void _doSwap() {
+    final old = ctl.primary;
+    if (old == null || ctl.secondary == null) return;
+    _swapOld = old;
+    ctl.swapToSecondary();
+    _swap.jump(1);
+    _swap.to(0, stiffness: IslandMotion.k(150), damping: IslandMotion.d(14, 150));
+  }
+
   void _tap() {
     final prim = ctl.primary;
     if (prim == null) return;
@@ -166,6 +188,9 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
       _gap.listenable,
       _below.listenable,
       _appear.listenable,
+      _dx.listenable,
+      _dy.listenable,
+      _swap.listenable,
     ]);
     return Material(
       type: MaterialType.transparency,
@@ -206,22 +231,31 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     final popScale = ui_lerp(1.0, g.clamp(0.0, 1.0).toDouble(), e);
     final bubbleR = r2 * popScale;
     final hasBubble = g > .02;
+    final k = _swap.value.clamp(0.0, 1.2).toDouble();
+    final swapping = k > .01 && hasBubble;
+    final bubbleRect = Rect.fromCircle(center: bc, radius: bubbleR);
+    final mainRect = swapping ? Rect.lerp(island, bubbleRect, k.clamp(0.0, 1.0).toDouble())! : island;
+    final bubRect = swapping ? Rect.lerp(bubbleRect, island, k.clamp(0.0, 1.0).toDouble())! : bubbleRect;
+    final mainR = swapping ? math.min(r, math.min(mainRect.width, mainRect.height) / 2) : r;
 
     final prim = _shownPrimary;
     final sec = _shownSecondary;
 
-    return Stack(fit: StackFit.expand, children: <Widget>[
+    return Transform.translate(
+      offset: Offset(_dx.value, _dy.value),
+      child: Stack(fit: StackFit.expand, children: <Widget>[
       Positioned.fill(
         child: IgnorePointer(
           child: CustomPaint(
             painter: _IslandPainter(
-              island: island,
-              radius: r,
+              island: mainRect,
+              radius: mainR,
               bubble: hasBubble ? bc : null,
+              bubbleRect: bubRect,
               bubbleR: bubbleR,
               capC: capC,
               capR: capR,
-              neck: e < .06 && r >= h / 2 - .6,
+              neck: !swapping && e < .06 && r >= h / 2 - .6,
               alpha: appear,
               glass: p.islandGlass,
             ),
@@ -230,26 +264,41 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
       ),
       if (appear > .03 && prim != null)
         Positioned(
-          left: island.left,
-          top: island.top,
-          width: island.width,
-          height: island.height,
+          left: mainRect.left,
+          top: mainRect.top,
+          width: mainRect.width,
+          height: mainRect.height,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _tap,
             onLongPress: _mode == _M.expanded ? null : _expand,
+            onHorizontalDragUpdate: _mode == _M.expanded ? null : (d) => _dx.jump((_dx.value + d.delta.dx * .75).clamp(-90.0, 90.0).toDouble()),
+            onHorizontalDragEnd: _mode == _M.expanded
+                ? null
+                : (d) {
+                    final v = d.primaryVelocity ?? 0;
+                    if (ctl.secondary != null && (_dx.value.abs() > 34 || v.abs() > 700)) _doSwap();
+                    _springBack();
+                  },
+            onVerticalDragUpdate: (d) {
+              final lo = _mode == _M.expanded ? -40.0 : 0.0;
+              _dy.jump((_dy.value + d.delta.dy * .6).clamp(lo, 36.0).toDouble());
+            },
             onVerticalDragEnd: (d) {
               final v = d.primaryVelocity ?? 0;
-              if (v < -180) {
+              if (v < -180 || _dy.value < -22) {
                 _collapse();
-              } else if (v > 180 && _mode != _M.expanded) {
+              } else if ((v > 180 || _dy.value > 18) && _mode != _M.expanded) {
                 _expand();
               }
+              _springBack();
             },
+            onVerticalDragCancel: _springBack,
+            onHorizontalDragCancel: _springBack,
             child: Opacity(
-              opacity: appear,
+              opacity: swapping ? (1 - k).clamp(0.0, 1.0).toDouble() * appear : appear,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(r),
+                borderRadius: BorderRadius.circular(mainR),
                 child: OverflowBox(
                   alignment: Alignment.center,
                   minWidth: 0,
@@ -280,25 +329,39 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
         ),
       if (hasBubble && sec != null)
         Positioned(
-          left: bc.dx - bubbleR,
-          top: bc.dy - bubbleR,
-          width: bubbleR * 2,
-          height: bubbleR * 2,
+          left: bubRect.left,
+          top: bubRect.top,
+          width: bubRect.width,
+          height: bubRect.height,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: ctl.swapToSecondary,
+            onTap: _doSwap,
             child: Opacity(
               opacity: ((g - .45) * 2).clamp(0.0, 1.0).toDouble(),
-              child: Align(
-                alignment: Alignment.center,
-                child: sec.progress >= 0 && sec.kind != ActivityKind.notification
-                    ? RingProgress(value: sec.progress, size: bubbleR * 1.7, color: sec.accent, child: ActivityBadge(activity: sec, size: bubbleR * 1.0, circle: true))
-                    : ActivityBadge(activity: sec, size: bubbleR * 1.35, circle: true),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(math.min(bubRect.width, bubRect.height) / 2),
+                child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: <Widget>[
+                  if (swapping && _swapOld != null)
+                    Opacity(
+                      opacity: k.clamp(0.0, 1.0).toDouble(),
+                      child: OverflowBox(alignment: Alignment.center, minWidth: 0, minHeight: 0, maxWidth: 196 * s, maxHeight: 37 * s, child: SizedBox(width: 196 * s, height: 37 * s, child: ActivityCompact(activity: _swapOld!))),
+                    ),
+                  Opacity(
+                    opacity: swapping ? (1 - k).clamp(0.0, 1.0).toDouble() : 1,
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: sec.progress >= 0 && sec.kind != ActivityKind.notification
+                          ? RingProgress(value: sec.progress, size: bubbleR * 1.7, color: sec.accent, child: ActivityBadge(activity: sec, size: bubbleR * 1.0, circle: true))
+                          : ActivityBadge(activity: sec, size: bubbleR * 1.35, circle: true),
+                    ),
+                  ),
+                ]),
               ),
             ),
           ),
         ),
-    ]);
+    ]),
+    );
   }
 
   Widget _content(IslandActivity act) {
@@ -322,6 +385,7 @@ class _IslandPainter extends CustomPainter {
     required this.radius,
     required this.bubble,
     required this.bubbleR,
+    required this.bubbleRect,
     required this.capC,
     required this.capR,
     required this.neck,
@@ -333,6 +397,7 @@ class _IslandPainter extends CustomPainter {
   final double radius;
   final Offset? bubble;
   final double bubbleR;
+  final Rect bubbleRect;
   final Offset capC;
   final double capR;
   final bool neck;
@@ -350,7 +415,7 @@ class _IslandPainter extends CustomPainter {
     canvas.drawShadow(Path()..addRRect(rr), shadow, 6, false);
     canvas.drawRRect(rr, fill);
     if (b != null && bubbleR > .5) {
-      final circle = Path()..addOval(Rect.fromCircle(center: b, radius: bubbleR));
+      final circle = Path()..addRRect(RRect.fromRectAndRadius(bubbleRect, Radius.circular(math.min(bubbleRect.width, bubbleRect.height) / 2)));
       canvas.drawShadow(circle, shadow, 5, false);
       canvas.drawPath(circle, fill);
       if (neck) {

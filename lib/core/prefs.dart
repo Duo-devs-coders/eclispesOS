@@ -237,6 +237,14 @@ class Prefs extends ChangeNotifier {
   set islandOffsetX(double v) => _put('islandOffsetX', v);
   double get islandScale => _d('islandScale', 1);
   set islandScale(double v) => _put('islandScale', v);
+  bool get fnBrightness => _b('fnBrightness', true);
+  set fnBrightness(bool v) => _put('fnBrightness', v);
+  bool get fnVolume => _b('fnVolume', true);
+  set fnVolume(bool v) => _put('fnVolume', v);
+  bool get fnTorch => _b('fnTorch', true);
+  set fnTorch(bool v) => _put('fnTorch', v);
+  bool get fnStopwatch => _b('fnStopwatch', true);
+  set fnStopwatch(bool v) => _put('fnStopwatch', v);
   bool get islandIdle => _b('islandIdle', false);
   set islandIdle(bool v) => _put('islandIdle', v);
   bool get islandGlass => _b('islandGlass', false);

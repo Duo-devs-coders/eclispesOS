@@ -87,8 +87,8 @@ class _PeelIslandViewState extends State<PeelIslandView> with TickerProviderStat
     final s = p.islandScale;
     final top = 4.0 + p.islandOffsetY;
 
-    final pinW = 50.0 * s;
-    final pinH = 24.0 * s;
+    final pinW = 82.0 * s;
+    final pinH = 36.0 * s;
     final bannerW = math.min(size.width - 24, 360.0);
     const bannerH = 74.0;
     final panelW = size.width - 20;
@@ -225,7 +225,7 @@ class _PeelIslandViewState extends State<PeelIslandView> with TickerProviderStat
         opacity: pinOpacity,
         child: Center(
           child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: <Widget>[
-            const Icon(Icons.notifications_rounded, size: 14, color: Colors.white),
+            const Icon(Icons.notifications_rounded, size: 19, color: Colors.white),
             if (count > 0) ...<Widget>[
               const SizedBox(width: 4),
               Text('$count', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800, decoration: TextDecoration.none)),
