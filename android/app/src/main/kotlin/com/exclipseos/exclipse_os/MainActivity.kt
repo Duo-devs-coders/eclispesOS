@@ -65,14 +65,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    override fun onDestroy() {
-        try {
-            unregisterReceiver(screenOffReceiver)
-        } catch (_: Exception) {
-        }
-        super.onDestroy()
-    }
-
     override fun onStart() {
         super.onStart()
         widgets?.startListening()
@@ -109,6 +101,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        try {
+            unregisterReceiver(screenOffReceiver)
+        } catch (_: Exception) {
+        }
         apps?.dispose()
         battery?.dispose()
         super.onDestroy()
