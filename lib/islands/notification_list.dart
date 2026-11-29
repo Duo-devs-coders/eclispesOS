@@ -17,6 +17,7 @@ class NotificationList extends StatefulWidget {
 
 class _NotificationListState extends State<NotificationList> with WidgetsBindingObserver {
   bool? _access;
+  final Set<String> _open = <String>{};
 
   @override
   void initState() {
@@ -148,10 +149,19 @@ class _NotificationListState extends State<NotificationList> with WidgetsBinding
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () {
+          final long = n.text.length > 70 || n.text.contains('\n') || n.title.length > 34;
+          if (long && !_open.contains(n.key)) {
+            setState(() => _open.add(n.key));
+            return;
+          }
           NotificationHub.i.open(n);
           widget.onClose?.call();
         },
-        child: Container(
+        child: AnimatedSize(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.white.withAlpha(24),
@@ -174,9 +184,17 @@ class _NotificationListState extends State<NotificationList> with WidgetsBinding
                 ]),
                 const SizedBox(height: 2),
                 if (n.title.isNotEmpty)
-                  Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
+                  Text(n.title, maxLines: _open.contains(n.key) ? 3 : 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
                 if (n.text.isNotEmpty)
-                  Text(n.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.2, decoration: TextDecoration.none)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(n.text, maxLines: _open.contains(n.key) ? 12 : 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.3, decoration: TextDecoration.none)),
+                  ),
+                if (_open.contains(n.key))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('Tap again to open ${n.appName}', style: TextStyle(color: act.accent, fontSize: 12, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
+                  ),
                 if (n.hasProgress) ...<Widget>[
                   const SizedBox(height: 8),
                   ClipRRect(
@@ -187,6 +205,7 @@ class _NotificationListState extends State<NotificationList> with WidgetsBinding
               ]),
             ),
           ]),
+        ),
         ),
       ),
     );

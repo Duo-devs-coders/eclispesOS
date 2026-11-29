@@ -107,7 +107,10 @@ class Prefs extends ChangeNotifier {
 
   /// Set by the performance governor when frames are janky (not persisted).
   GlassTier? tierCap;
+  bool get perfMode => _b('perfMode', false);
+  set perfMode(bool v) => _put('perfMode', v);
   GlassTier get effectiveTier {
+    if (perfMode) return GlassTier.light;
     final cap = tierCap;
     if (cap != null && cap.index < glassTier.index) return cap;
     return glassTier;

@@ -48,7 +48,7 @@ class LiquidGlass extends StatefulWidget {
 
 class _LiquidGlassState extends State<LiquidGlass> with SingleTickerProviderStateMixin {
   late final AnimationController _press =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 160), reverseDuration: const Duration(milliseconds: 320));
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 160), reverseDuration: const Duration(milliseconds: 560));
   bool _holdsSlot = false;
   bool _holdsClock = false;
   Offset _touch = Offset.zero;
@@ -176,7 +176,16 @@ class _LiquidGlassState extends State<LiquidGlass> with SingleTickerProviderStat
       },
       onPointerUp: (_) => _press.reverse(),
       onPointerCancel: (_) => _press.reverse(),
-      child: build(),
+      // jelly: squashes while pressed, then wobbles back
+      child: AnimatedBuilder(
+        animation: _press,
+        child: build(),
+        builder: (context, ch) {
+          final a = _press.value;
+          final amt = _press.status == AnimationStatus.reverse ? 1 - Curves.elasticOut.transform((1 - a).clamp(0.0, 1.0).toDouble()) : a;
+          return Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(1 - .04 * amt, 1 + .025 * amt, 1), child: ch);
+        },
+      ),
     );
   }
 

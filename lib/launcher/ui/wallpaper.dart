@@ -42,7 +42,7 @@ class _WallpaperLayerState extends State<WallpaperLayer> with SingleTickerProvid
 
   void _sync() {
     final p = Prefs.i;
-    final animate = p.animatedWallpaper && p.wallpaper != WallpaperKind.image && p.wallpaper != WallpaperKind.system && p.motionScale > 0;
+    final animate = !p.perfMode && p.animatedWallpaper && p.wallpaper != WallpaperKind.image && p.wallpaper != WallpaperKind.system && p.motionScale > 0;
     if (animate && !_c.isAnimating) _c.repeat();
     if (!animate && _c.isAnimating) _c.stop();
     if (p.wallpaper == WallpaperKind.system && _systemBytes == null && !_loadingSystem) {

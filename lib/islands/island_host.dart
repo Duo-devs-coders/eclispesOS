@@ -34,7 +34,7 @@ class _IslandHostState extends State<IslandHost> {
           );
         },
       ),
-      _island(),
+      RepaintBoundary(child: _island()),
     ]);
   }
 

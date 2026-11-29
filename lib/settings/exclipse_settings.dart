@@ -147,6 +147,7 @@ class _ExclipseSettingsPageState extends State<ExclipseSettingsPage> {
         ),
         SettingsSlider(title: 'Dim', value: p.wallpaperDim, min: 0, max: .7, display: '${(p.wallpaperDim * 100).round()}%', onChanged: (v) => p.wallpaperDim = v),
         SettingsSwitch(title: 'Parallax', subtitle: 'Wallpaper drifts as you swipe pages', value: p.parallax, onChanged: (v) => p.parallax = v),
+        SettingsSwitch(title: 'Performance mode', subtitle: 'Lightweight glass and no background animation. Smoothest on slower phones', value: p.perfMode, onChanged: (v) => p.perfMode = v),
         SettingsSwitch(title: 'Living wallpaper', subtitle: 'Slow ambient motion on gradient wallpapers', value: p.animatedWallpaper, onChanged: (v) => p.animatedWallpaper = v),
       ]),
       SettingsGroup(title: 'Icons', children: <Widget>[
