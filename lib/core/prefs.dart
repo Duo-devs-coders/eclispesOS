@@ -237,6 +237,10 @@ class Prefs extends ChangeNotifier {
   set islandOffsetX(double v) => _put('islandOffsetX', v);
   double get islandScale => _d('islandScale', 1);
   set islandScale(double v) => _put('islandScale', v);
+  double get islandClosedScale => _d('islandClosedScale', 1.0);
+  set islandClosedScale(double v) => _put('islandClosedScale', v);
+  double get islandOpenScale => _d('islandOpenScale', 1.0);
+  set islandOpenScale(double v) => _put('islandOpenScale', v);
   bool get fnBrightness => _b('fnBrightness', true);
   set fnBrightness(bool v) => _put('fnBrightness', v);
   bool get fnVolume => _b('fnVolume', true);
@@ -296,11 +300,31 @@ class Prefs extends ChangeNotifier {
   set islandLiquid(double v) => _put('islandLiquid', v);
 
   // ───────────── Lock screen ─────────────
+  bool get lockOnScreenOff => _b('lockOnScreenOff', true);
+  set lockOnScreenOff(bool v) => _put('lockOnScreenOff', v);
   bool get lockEnabled => _b('lockEnabled', false);
   set lockEnabled(bool v) => _put('lockEnabled', v);
   LockClockStyle get lockClock => _e(LockClockStyle.values, 'lockClock', LockClockStyle.glass);
   set lockClock(LockClockStyle v) => _put('lockClock', v.name);
-  double get lockClockSize => _d('lockClockSize', 1.0);
+  double get lockClockX => _d('lockClockX', 0.0);
+  set lockClockX(double v) => _put('lockClockX', v);
+  double get lockClockY => _d('lockClockY', -1.0);
+  set lockClockY(double v) => _put('lockClockY', v);
+  double get lockDateX => _d('lockDateX', 0.0);
+  set lockDateX(double v) => _put('lockDateX', v);
+  double get lockDateY => _d('lockDateY', -1.0);
+  set lockDateY(double v) => _put('lockDateY', v);
+  double get lockDateSize => _d('lockDateSize', 17.0);
+  set lockDateSize(double v) => _put('lockDateSize', v);
+  int get lockDateColor => _n('lockDateColor', 0xFFFFFFFF);
+  set lockDateColor(int v) => _put('lockDateColor', v);
+  String get lockFont => _s('lockFont') ?? 'sans-serif';
+  set lockFont(String v) => _put('lockFont', v);
+  double get lockUiScale => _d('lockUiScale', .8);
+  set lockUiScale(double v) => _put('lockUiScale', v);
+  double get lockNotifScale => _d('lockNotifScale', .82);
+  set lockNotifScale(double v) => _put('lockNotifScale', v);
+  double get lockClockSize => _d('lockClockSize', .75);
   set lockClockSize(double v) => _put('lockClockSize', v);
   int get lockClockColor => _n('lockClockColor', 0xFF5EC8FF);
   set lockClockColor(int v) => _put('lockClockColor', v);

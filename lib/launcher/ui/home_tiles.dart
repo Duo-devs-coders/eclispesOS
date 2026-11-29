@@ -100,10 +100,11 @@ class _HomeAppTileState extends State<HomeAppTile> {
         setState(() => _down = false);
         widget.onLongPress(_iconRect(), d.globalPosition);
       },
-      child: AnimatedScale(
-        scale: widget.highlight ? 1.18 : (_down ? .88 : 1),
-        duration: Duration(milliseconds: _down ? 110 : 260),
-        curve: widget.highlight ? Curves.easeOutBack : Curves.easeOut,
+      child: TweenAnimationBuilder<Offset>(
+        tween: Tween<Offset>(end: widget.highlight ? const Offset(1.18, 1.18) : (_down ? const Offset(.86, .93) : const Offset(1, 1))),
+        duration: Duration(milliseconds: _down ? 100 : (widget.highlight ? 260 : 520)),
+        curve: _down ? Curves.easeOut : (widget.highlight ? Curves.easeOutBack : Curves.elasticOut),
+        builder: (context, sc, c) => Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(sc.dx, sc.dy, 1), child: c),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
           Container(
             key: _iconKey,

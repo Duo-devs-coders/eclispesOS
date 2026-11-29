@@ -22,6 +22,7 @@ import 'ui/app_drawer.dart';
 import 'ui/builtin_widgets.dart';
 import 'ui/control_center.dart';
 import 'ui/folder_overlay.dart';
+import 'ui/home_menu.dart';
 import 'ui/home_tiles.dart';
 import 'ui/launch_overlay.dart';
 import 'ui/more_widgets.dart';
@@ -137,6 +138,12 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     _lifecycle.start();
     _lifeSub = _lifecycle.events.listen((e) {
       if (e == 'home') _goHome();
+      if (e == 'screenOff' && Prefs.i.lockEnabled && Prefs.i.lockOnScreenOff && mounted && !_locked) {
+        setState(() {
+          _locked = true;
+          _unlocking = false;
+        });
+      }
     });
     _pkgSub = Native.packageChanges.listen((_) {
       _pkgDebounce?.cancel();
@@ -569,16 +576,63 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
             behavior: HitTestBehavior.opaque,
             onLongPressStart: (d) => _startDrag(i, d.globalPosition),
             onTap: i.type == HomeItemType.builtin ? () => showWidgetConfig(context, i.id) : null,
-            child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.white38, width: 1.4))),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                color: _resizeId == i.id ? const Color(0xFF0A84FF).withAlpha(36) : null,
+                border: Border.all(color: _resizeId == i.id ? const Color(0xFF0A84FF) : Colors.white38, width: _resizeId == i.id ? 2.6 : 1.4),
+                boxShadow: _resizeId == i.id ? const <BoxShadow>[BoxShadow(color: Color(0x660A84FF), blurRadius: 18)] : null,
+              ),
+            ),
           ),
         ),
+        if (_resizeId == i.id)
+          Positioned.fill(
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final w = math.max(48.0, c.maxWidth + _resizeAcc.dx);
+                final h = math.max(48.0, c.maxHeight + _resizeAcc.dy);
+                final cur = homeEngine.byId(i.id) ?? i;
+                return OverflowBox(
+                  alignment: Alignment.topLeft,
+                  minWidth: 0,
+                  minHeight: 0,
+                  maxWidth: w,
+                  maxHeight: h,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: w,
+                      height: h,
+                      alignment: Alignment.topCenter,
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.white, width: 2), color: Colors.white.withAlpha(22)),
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: const Color(0xFF0A84FF), borderRadius: BorderRadius.circular(12)),
+                        child: Text('${cur.width} × ${cur.height}', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800, decoration: TextDecoration.none)),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         Positioned(
           right: -4,
           bottom: -4,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            onPanStart: (_) => setState(() => _resizeId = i.id),
             onPanUpdate: (d) => _resizeBy(i, d.delta),
-            onPanEnd: (_) => _resizeAcc = Offset.zero,
+            onPanEnd: (_) => setState(() {
+              _resizeAcc = Offset.zero;
+              _resizeId = null;
+            }),
+            onPanCancel: () => setState(() {
+              _resizeAcc = Offset.zero;
+              _resizeId = null;
+            }),
             child: Container(
               width: 34,
               height: 34,
@@ -594,6 +648,28 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
         ),
       ]);
     }
+    if (!editing && i.isFixed) {
+      void grab(Offset g) {
+        Haptic.medium();
+        homeEngine.setEditMode(true);
+        _startDrag(i, g);
+      }
+
+      if (i.type == HomeItemType.widget) {
+        body = Stack(clipBehavior: Clip.none, children: <Widget>[
+          Positioned.fill(child: body),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 26,
+            child: GestureDetector(behavior: HitTestBehavior.translucent, onLongPressStart: (d) => grab(d.globalPosition), child: const SizedBox.expand()),
+          ),
+        ]);
+      } else {
+        body = GestureDetector(behavior: HitTestBehavior.translucent, onLongPressStart: (d) => grab(d.globalPosition), child: body);
+      }
+    }
     return JiggleBox(
       editing: editing,
       animation: _jiggle,
@@ -603,6 +679,8 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     );
   }
 
+  String? _resizeId;
+
   Offset _resizeAcc = Offset.zero;
   void _resizeBy(HomeItem i, Offset delta) {
     final g = _geo;
@@ -611,7 +689,10 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     final cur = homeEngine.byId(i.id) ?? i;
     final dw = (_resizeAcc.dx / g.cw).round();
     final dh = (_resizeAcc.dy / g.ch).round();
-    if (dw == 0 && dh == 0) return;
+    if (dw == 0 && dh == 0) {
+      setState(() {});
+      return;
+    }
     homeEngine.resizeWidget(i.id, cur.width + dw, cur.height + dh);
     _resizeAcc = Offset(_resizeAcc.dx - dw * g.cw, _resizeAcc.dy - dh * g.ch);
     Haptic.light();
@@ -901,44 +982,6 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
   Widget _homeMenuView(Size size, EdgeInsets pad) {
     final p = Prefs.i;
     void close() => setState(() => _homeMenu = false);
-    Widget action(IconData icon, String label, VoidCallback f) => Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              Haptic.tap();
-              close();
-              f();
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                Container(width: 46, height: 46, decoration: BoxDecoration(color: Colors.white.withAlpha(34), shape: BoxShape.circle), child: Icon(icon, color: Colors.white, size: 22)),
-                const SizedBox(height: 6),
-                Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-              ]),
-            ),
-          ),
-        );
-    Widget stepper(String label, int v, VoidCallback minus, VoidCallback plus) => Expanded(
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-            Text('$label ', style: const TextStyle(fontSize: 13, color: Colors.white70)),
-            GestureDetector(onTap: minus, child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.remove_circle_outline_rounded, size: 22))),
-            SizedBox(width: 22, child: Center(child: Text('$v', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))),
-            GestureDetector(onTap: plus, child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.add_circle_outline_rounded, size: 22))),
-          ]),
-        );
-    Widget chip(IconData icon, String label, VoidCallback f) => GestureDetector(
-          onTap: () {
-            Haptic.tap();
-            f();
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(color: Colors.white.withAlpha(30), borderRadius: BorderRadius.circular(16)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[Icon(icon, size: 17), const SizedBox(width: 6), Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))]),
-          ),
-        );
-    final shapes = <IconShape, String>{IconShape.squircle: 'Squircle', IconShape.rounded: 'Rounded', IconShape.circle: 'Circle', IconShape.square: 'Square'};
     return Positioned.fill(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -947,86 +990,38 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
           Positioned(
             left: 14,
             right: 14,
-            bottom: pad.bottom + 112,
+            bottom: pad.bottom + 100,
             child: GestureDetector(
               onTap: () {},
-              child: LiquidGlass(
-                radius: 30,
-                level: GlassLevel.hero,
-                shadow: true,
-                child: DefaultTextStyle(
-                  style: const TextStyle(color: Colors.white, decoration: TextDecoration.none),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 6, 10, 12),
-                    child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-                      Row(children: <Widget>[
-                        action(Icons.widgets_rounded, 'Widgets', () => setState(() {
-                              homeEngine.setEditMode(true);
-                              _picker = true;
-                            })),
-                        action(Icons.wallpaper_rounded, 'Wallpaper', () async {
-                          final path = await Native.pickImage();
-                          if (path != null) {
-                            p.wallpaperPath = path;
-                            p.wallpaper = WallpaperKind.image;
-                          }
-                        }),
-                        action(Icons.edit_rounded, 'Edit', () => homeEngine.setEditMode(true)),
-                        action(Icons.lock_rounded, 'Lock', () => setState(() => _locked = true)),
-                      ]),
-                      Divider(height: 1, color: Colors.white.withAlpha(30)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(children: <Widget>[
-                          const SizedBox(width: 8),
-                          Expanded(child: Text('Page ${math.min(_page + 1, homeEngine.pageCount)} of ${homeEngine.pageCount}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
-                          chip(Icons.add_rounded, 'Add page', () => homeEngine.addPage()),
-                          const SizedBox(width: 8),
-                          chip(Icons.delete_outline_rounded, 'Remove', () {
-                            if (homeEngine.pageCount <= 1) return;
-                            homeEngine.removePage(math.min(_page, homeEngine.pageCount - 1));
-                            if (_pager.hasClients && _page >= homeEngine.pageCount) _pager.animateToPage(homeEngine.pageCount - 1, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
-                          }),
-                        ]),
-                      ),
-                      Row(children: <Widget>[
-                        stepper('Columns', p.columns, () => p.columns = (p.columns - 1).clamp(3, 6), () => p.columns = (p.columns + 1).clamp(3, 6)),
-                        stepper('Rows', p.rows, () => p.rows = (p.rows - 1).clamp(4, 8), () => p.rows = (p.rows + 1).clamp(4, 8)),
-                      ]),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: <Widget>[
-                          for (final e in shapes.entries)
-                            GestureDetector(
-                              onTap: () {
-                                Haptic.tap();
-                                p.iconShape = e.key;
-                              },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                decoration: BoxDecoration(color: p.iconShape == e.key ? Colors.white.withAlpha(70) : Colors.white.withAlpha(24), borderRadius: BorderRadius.circular(16), border: Border.all(color: p.iconShape == e.key ? Colors.white70 : Colors.transparent)),
-                                child: Text(e.value, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                              ),
-                            ),
-                        ]),
-                      ),
-                      Row(children: <Widget>[
-                        const SizedBox(width: 6),
-                        chip(Icons.home_rounded, 'Default launcher', () {
-                          close();
-                          Native.openHomeSettings();
-                        }),
-                        const Spacer(),
-                        chip(Icons.tune_rounded, 'More settings', () {
-                          close();
-                          _openSettings();
-                        }),
-                        const SizedBox(width: 6),
-                      ]),
-                    ]),
-                  ),
-                ),
+              child: HomeMenu(
+                page: math.min(_page, math.max(0, homeEngine.pageCount - 1)),
+                pageCount: homeEngine.pageCount,
+                onClose: close,
+                onWidgets: () => setState(() {
+                  homeEngine.setEditMode(true);
+                  _picker = true;
+                }),
+                onWallpaper: () async {
+                  final path = await Native.pickImage();
+                  if (path != null) {
+                    p.wallpaperPath = path;
+                    p.wallpaper = WallpaperKind.image;
+                  }
+                },
+                onEdit: () => homeEngine.setEditMode(true),
+                onLock: () => setState(() => _locked = true),
+                onDefault: () => Native.openHomeSettings(),
+                onSettings: _openSettings,
+                onAddPage: () {
+                  homeEngine.addPage();
+                  setState(() {});
+                },
+                onRemovePage: () {
+                  if (homeEngine.pageCount <= 1) return;
+                  homeEngine.removePage(math.min(_page, homeEngine.pageCount - 1));
+                  if (_pager.hasClients && _page >= homeEngine.pageCount) _pager.animateToPage(homeEngine.pageCount - 1, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+                  setState(() {});
+                },
               ),
             ),
           ),

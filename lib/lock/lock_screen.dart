@@ -229,7 +229,13 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   // ── lock content ──
   Widget _content(Size size, EdgeInsets pad, Prefs p) {
     final cardTop = size.height * .6;
-    _fpOrigin = Offset(.5, (size.height - pad.bottom - (p.lockShortcuts ? 150 : 60) - (_hasPass && !widget.preview ? 28 : 0) - 48) / size.height);
+    final us = p.lockUiScale;
+    final fpBottom = pad.bottom + (p.lockShortcuts ? 130 : 50) + (_hasPass && !widget.preview ? 26 : 0);
+    final fpTop = size.height - fpBottom - 96 * us;
+    final nh = 112 * p.lockNotifScale;
+    final wBottom = p.lockWidgets.isNotEmpty ? _widgetTop(size, pad, p) + p.lockWidgetsH + 8 : 0.0;
+    final nTop = math.max(pad.top + 40, math.min(math.max(cardTop, wBottom), fpTop - nh - 10));
+    _fpOrigin = Offset(.5, (size.height - pad.bottom - (p.lockShortcuts ? 130 : 50) - (_hasPass && !widget.preview ? 26 : 0) - 48 * p.lockUiScale) / size.height);
     return Stack(fit: StackFit.expand, children: <Widget>[
       const WallpaperLayer(),
       Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Colors.black.withAlpha(30), Colors.transparent, Colors.black.withAlpha(110)]))))
@@ -237,12 +243,12 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       _TimeBlock(shine: _shine, size: size, pad: pad),
       if (p.lockWidgets.isNotEmpty)
         Positioned(left: 20, right: 20, top: _widgetTop(size, pad, p), height: p.lockWidgetsH, child: _widgetRow(p)),
-      if (p.lockNotifs) Positioned(left: 14, right: 14, top: math.max(cardTop, p.lockWidgets.isNotEmpty ? _widgetTop(size, pad, p) + p.lockWidgetsH + 10 : 0.0), child: _NotifStack(apps: widget.apps)),
+      if (p.lockNotifs) Positioned(left: 14, right: 14, top: nTop, height: nh, child: FittedBox(fit: BoxFit.contain, alignment: Alignment.topCenter, child: SizedBox(width: size.width - 28, height: 112, child: _NotifStack(apps: widget.apps)))),
       if (p.lockFingerprint || (!p.lockSwipe && !_hasPass))
         Positioned(
           left: 0,
           right: 0,
-          bottom: pad.bottom + (p.lockShortcuts ? 150 : 60) + (_hasPass && !widget.preview ? 28 : 0),
+          bottom: fpBottom,
           child: Center(
             child: GestureDetector(
               onTap: _fingerprint,
@@ -252,11 +258,12 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                   final v = _scan.value;
                   final col = scanEffectColor(_fx);
                   return SizedBox(
-                    width: 96,
-                    height: 96,
+                    width: 96 * us,
+                    height: 96 * us,
                     child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: <Widget>[
-                      if (v > 0) Positioned(left: -120, top: -120, width: 336, height: 336, child: IgnorePointer(child: CustomPaint(painter: ScanEffectPainter(_fx, v)))),
-                      Transform.scale(scale: 1 + .08 * math.sin(v * math.pi), child: Icon(Icons.fingerprint_rounded, size: 70, color: Color.lerp(Colors.white, col, math.sin(v * math.pi).clamp(0.0, 1.0).toDouble()))),
+
+                      if (v > 0) Positioned(left: -120 * us, top: -120 * us, width: 336 * us, height: 336 * us, child: IgnorePointer(child: CustomPaint(painter: ScanEffectPainter(_fx, v)))),
+                      Transform.scale(scale: 1 + .08 * math.sin(v * math.pi), child: Icon(Icons.fingerprint_rounded, size: 70 * us, color: Color.lerp(Colors.white, col, math.sin(v * math.pi).clamp(0.0, 1.0).toDouble()))),
                     ]),
                   );
                 },
@@ -268,7 +275,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
         Positioned(
           left: 0,
           right: 0,
-          bottom: pad.bottom + (p.lockShortcuts ? 126 : 36),
+          bottom: pad.bottom + (p.lockShortcuts ? 106 : 22),
           child: Center(
             child: GestureDetector(
               onTap: () => setState(() => _keypad = true),
@@ -276,7 +283,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
             ),
           ),
         ),
-      if (p.lockShortcuts) Positioned(left: 22, right: 22, bottom: pad.bottom + 34, child: _shortcuts()),
+      if (p.lockShortcuts) Positioned(left: 22, right: 22, bottom: pad.bottom + 28, child: Transform.scale(scale: p.lockUiScale, alignment: Alignment.bottomCenter, child: _shortcuts())),
       if (_keypad && !widget.preview)
         Positioned.fill(
           child: Stack(fit: StackFit.expand, children: <Widget>[
@@ -309,14 +316,15 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   double _widgetTop(Size size, EdgeInsets pad, Prefs p) {
     if (!p.lockWidgetsAuto) return (size.height * p.lockWidgetsY).clamp(pad.top + 40, size.height - 260).toDouble();
     final k = p.lockClockSize;
+    final manual = p.lockClockY >= 0 ? size.height * p.lockClockY : null;
     final bottom = switch (p.lockClock) {
-      LockClockStyle.glass => pad.top + 110 + size.height * .4 * k,
-      LockClockStyle.wide => pad.top + 120 + 104 * k * 1.1,
-      LockClockStyle.minimal => pad.top + 130 + 96 * k,
-      LockClockStyle.bold => pad.top + 90 + 234 * k,
-      LockClockStyle.analog => pad.top + 130 + math.min(size.width * .62, 260.0) * k,
+      LockClockStyle.glass => (manual ?? pad.top + 110) + size.height * .4 * k,
+      LockClockStyle.wide => (manual ?? pad.top + 120) + 104 * k * 1.1,
+      LockClockStyle.minimal => (manual ?? pad.top + 130) + 96 * k,
+      LockClockStyle.bold => (manual ?? pad.top + 90) + 234 * k,
+      LockClockStyle.analog => (manual ?? pad.top + 130) + math.min(size.width * .62, 260.0) * k,
     };
-    return (bottom + 18).clamp(pad.top + 40, size.height - 260).toDouble();
+    return (bottom + 14).clamp(pad.top + 40, size.height - 260).toDouble();
   }
 
   Widget _widgetRow(Prefs p) {
@@ -414,6 +422,7 @@ class _TimeBlockState extends State<_TimeBlock> {
         final date = '${_days[now.weekday - 1]}, ${_months[now.month - 1]} ${now.day}';
         Widget clock;
         double top = widget.pad.top + 64;
+        final ff = p.lockFont == 'sans-serif' ? null : p.lockFont;
         switch (p.lockClock) {
           case LockClockStyle.glass:
             final dh = size.height * .4 * p.lockClockSize;
@@ -422,15 +431,15 @@ class _TimeBlockState extends State<_TimeBlock> {
             top = widget.pad.top + 110;
             break;
           case LockClockStyle.wide:
-            clock = _gradientText('${_2(now.hour)}:${_2(now.minute)}', 104 * p.lockClockSize, FontWeight.w700, color);
+            clock = _gradientText('${_2(now.hour)}:${_2(now.minute)}', 104 * p.lockClockSize, FontWeight.w700, color, ff);
             top = widget.pad.top + 120;
             break;
           case LockClockStyle.minimal:
-            clock = Text('${_2(now.hour)}:${_2(now.minute)}', style: TextStyle(color: Colors.white, fontSize: 96 * p.lockClockSize, fontWeight: FontWeight.w200, decoration: TextDecoration.none, height: 1));
+            clock = Text('${_2(now.hour)}:${_2(now.minute)}', style: TextStyle(color: Colors.white, fontSize: 96 * p.lockClockSize, fontWeight: FontWeight.w200, fontFamily: ff, decoration: TextDecoration.none, height: 1));
             top = widget.pad.top + 130;
             break;
           case LockClockStyle.bold:
-            clock = Column(children: <Widget>[_gradientText(_2(now.hour), 130 * p.lockClockSize, FontWeight.w900, color), Transform.translate(offset: Offset(0, -26 * p.lockClockSize), child: _gradientText(_2(now.minute), 130 * p.lockClockSize, FontWeight.w900, Colors.white))]);
+            clock = Column(children: <Widget>[_gradientText(_2(now.hour), 130 * p.lockClockSize, FontWeight.w900, color, ff), Transform.translate(offset: Offset(0, -26 * p.lockClockSize), child: _gradientText(_2(now.minute), 130 * p.lockClockSize, FontWeight.w900, Colors.white, ff))]);
             top = widget.pad.top + 90;
             break;
           case LockClockStyle.analog:
@@ -439,17 +448,19 @@ class _TimeBlockState extends State<_TimeBlock> {
             top = widget.pad.top + 130;
             break;
         }
+        if (p.lockClockY >= 0) top = size.height * p.lockClockY;
+        final dateTop = p.lockDateY >= 0 ? size.height * p.lockDateY : math.max(widget.pad.top + 20, top - 34);
         return Stack(fit: StackFit.expand, children: <Widget>[
-          if (p.lockShowDate) Positioned(top: widget.pad.top + 62, left: 0, right: 0, child: Center(child: Text(date, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700, decoration: TextDecoration.none, shadows: <Shadow>[Shadow(blurRadius: 10, color: Color(0x66000000))])))),
-          Positioned(top: top, left: 0, right: 0, child: Center(child: clock)),
+          if (p.lockShowDate) Positioned(top: dateTop, left: 0, right: 0, child: Align(alignment: Alignment(p.lockDateX, 0), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Text(date, style: TextStyle(color: Color(p.lockDateColor), fontSize: p.lockDateSize, fontWeight: FontWeight.w700, fontFamily: ff, decoration: TextDecoration.none, shadows: const <Shadow>[Shadow(blurRadius: 10, color: Color(0x66000000))]))))),
+          Positioned(top: top, left: 0, right: 0, child: Align(alignment: Alignment(p.lockClockX, 0), child: clock)),
         ]);
       },
     );
   }
 
-  Widget _gradientText(String t, double fs, FontWeight w, Color c) => ShaderMask(
+  Widget _gradientText(String t, double fs, FontWeight w, Color c, [String? ff]) => ShaderMask(
         shaderCallback: (r) => LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Colors.white, c]).createShader(r),
-        child: Text(t, style: TextStyle(color: Colors.white, fontSize: fs, fontWeight: w, height: 1, decoration: TextDecoration.none, shadows: const <Shadow>[Shadow(blurRadius: 24, color: Color(0x55000000))])),
+        child: Text(t, style: TextStyle(color: Colors.white, fontSize: fs, fontWeight: w, fontFamily: ff, height: 1, decoration: TextDecoration.none, shadows: const <Shadow>[Shadow(blurRadius: 24, color: Color(0x55000000))])),
       );
 }
 

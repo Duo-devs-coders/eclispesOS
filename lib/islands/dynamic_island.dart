@@ -43,6 +43,8 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
   IslandActivity? _shownSecondary;
   double _sw = 400;
   double _targetW = 126;
+  double _cScale = 1;
+  bool _fanned = false;
   double _targetH = 37;
   _M _mode = _M.idle;
 
@@ -104,30 +106,46 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
       _mode = _M.compact;
     }
 
+    final kc = Prefs.i.islandClosedScale;
+    final ko = Prefs.i.islandOpenScale;
+    final all = ctl.visible.take(4).toList();
+    if (_mode != _M.expanded || all.length < 2) _fanned = false;
     double w;
     double h;
     double r;
     switch (_mode) {
       case _M.idle:
-        w = 126 * s;
-        h = 37 * s;
+        w = 126 * s * kc;
+        h = 37 * s * kc;
         r = h / 2;
+        _cScale = kc;
         break;
       case _M.compact:
-        w = 196 * s;
-        h = 37 * s;
+        w = 196 * s * kc;
+        h = 37 * s * kc;
         r = h / 2;
+        _cScale = kc;
         break;
       case _M.alert:
-        w = math.min(_sw - 24, 366.0);
-        h = 78;
-        r = 39;
+        w = math.min(_sw - 16, 366.0 * kc);
+        h = 78 * kc;
+        r = h / 2;
+        _cScale = kc;
         break;
       case _M.expanded:
-        w = math.min(_sw - 16, 376.0);
-        final k = prim?.kind;
-        h = k == ActivityKind.media ? 190 : (k == ActivityKind.charging ? 124 : (k == ActivityKind.control ? ControlsPanel.height() : 172));
-        r = 44;
+        final bw = math.min(_sw - 16, 376.0);
+        var bh = _cardH(prim);
+        if (_fanned) {
+          bh = 0;
+          for (final a in all) {
+            bh += _cardH(a) + 10;
+          }
+          bh -= 10;
+        }
+        _cScale = math.min(ko, (_sw - 16) / bw);
+        w = bw * _cScale;
+        h = bh * _cScale;
+        r = _fanned ? 38 * _cScale : 44 * _cScale;
         break;
     }
     _targetW = w;
@@ -141,7 +159,13 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
 
   }
 
+  double _cardH(IslandActivity? a) {
+    final k = a?.kind;
+    return k == ActivityKind.media ? 190.0 : (k == ActivityKind.charging ? 124.0 : (k == ActivityKind.control ? ControlsPanel.height() : 172.0));
+  }
+
   void _collapse() {
+    _fanned = false;
     _expanded = false;
     ctl.collapseAlert();
     _onChange();
@@ -149,6 +173,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
 
   void _expand() {
     Haptic.light();
+    _fanned = false;
     _expanded = true;
     ctl.collapseAlert();
     _onChange();
@@ -157,6 +182,47 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
   void _springBack() {
     _dx.to(0, stiffness: IslandMotion.k(260), damping: IslandMotion.d(19, 260));
     _dy.to(0, stiffness: IslandMotion.k(260), damping: IslandMotion.d(19, 260));
+  }
+
+  void _hUpdate(DragUpdateDetails d) {
+    if (_mode == _M.expanded) return;
+    _dx.jump((_dx.value + d.delta.dx * .8).clamp(-90.0, 90.0).toDouble());
+  }
+
+  void _hEnd(DragEndDetails d) {
+    if (_mode == _M.expanded) return;
+    final v = d.primaryVelocity ?? 0;
+    if (ctl.secondary != null && (_dx.value.abs() > 16 || v.abs() > 350)) _doSwap();
+    _springBack();
+  }
+
+  void _vUpdate(DragUpdateDetails d) {
+    final lo = _mode == _M.expanded ? -40.0 : 0.0;
+    _dy.jump((_dy.value + d.delta.dy * .6).clamp(lo, 46.0).toDouble());
+  }
+
+  void _vEnd(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    final down = v > 180 || _dy.value > 18;
+    final up = v < -180 || _dy.value < -22;
+    final multi = ctl.visible.length > 1;
+    if (_mode == _M.expanded) {
+      if (down && multi && !_fanned) {
+        Haptic.light();
+        _fanned = true;
+        _onChange();
+      } else if (up) {
+        if (_fanned) {
+          _fanned = false;
+          _onChange();
+        } else {
+          _collapse();
+        }
+      }
+    } else if (down) {
+      _expand();
+    }
+    _springBack();
   }
 
   void _doSwap() {
@@ -210,9 +276,9 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
   Widget _island(BuildContext context) {
     final p = Prefs.i;
     final s = p.islandScale;
-    final w = _w.value;
-    final h = _h.value;
-    final r = _r.value.clamp(0.0, h / 2);
+    final w = math.max(0.0, _w.value);
+    final h = math.max(1.0, _h.value);
+    final r = _r.value.clamp(0.0, h / 2).toDouble();
     final appear = _appear.value.clamp(0.0, 1.0).toDouble();
     final left = (_sw - w) / 2 + p.islandOffsetX;
     final top = 6.0 + p.islandOffsetY;
@@ -252,6 +318,8 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
               radius: mainR,
               bubble: hasBubble ? bc : null,
               bubbleRect: bubRect,
+              peek: (_mode == _M.expanded && !_fanned && ctl.visible.length > 1) ? math.min(2, ctl.visible.length - 1) : 0,
+              accent: (prim?.accent ?? Colors.white),
               bubbleR: bubbleR,
               capC: capC,
               capR: capR,
@@ -272,27 +340,10 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
             behavior: HitTestBehavior.opaque,
             onTap: _tap,
             onLongPress: _mode == _M.expanded ? null : _expand,
-            onHorizontalDragUpdate: _mode == _M.expanded ? null : (d) => _dx.jump((_dx.value + d.delta.dx * .75).clamp(-90.0, 90.0).toDouble()),
-            onHorizontalDragEnd: _mode == _M.expanded
-                ? null
-                : (d) {
-                    final v = d.primaryVelocity ?? 0;
-                    if (ctl.secondary != null && (_dx.value.abs() > 34 || v.abs() > 700)) _doSwap();
-                    _springBack();
-                  },
-            onVerticalDragUpdate: (d) {
-              final lo = _mode == _M.expanded ? -40.0 : 0.0;
-              _dy.jump((_dy.value + d.delta.dy * .6).clamp(lo, 36.0).toDouble());
-            },
-            onVerticalDragEnd: (d) {
-              final v = d.primaryVelocity ?? 0;
-              if (v < -180 || _dy.value < -22) {
-                _collapse();
-              } else if ((v > 180 || _dy.value > 18) && _mode != _M.expanded) {
-                _expand();
-              }
-              _springBack();
-            },
+            onHorizontalDragUpdate: _hUpdate,
+            onHorizontalDragEnd: _hEnd,
+            onVerticalDragUpdate: _vUpdate,
+            onVerticalDragEnd: _vEnd,
             onVerticalDragCancel: _springBack,
             onHorizontalDragCancel: _springBack,
             child: Opacity(
@@ -308,7 +359,12 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
                   child: SizedBox(
                     width: _targetW,
                     height: _targetH,
-                    child: AnimatedSwitcher(
+                    child: FittedBox(
+                      fit: BoxFit.fill,
+                      child: SizedBox(
+                        width: _targetW / _cScale,
+                        height: _targetH / _cScale,
+                        child: AnimatedSwitcher(
                       duration: const Duration(milliseconds: 260),
                       reverseDuration: const Duration(milliseconds: 120),
                       transitionBuilder: (child, anim) => FadeTransition(
@@ -319,7 +375,9 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
                         alignment: Alignment.center,
                         children: <Widget>[...prev, if (cur != null) cur],
                       ),
-                      child: KeyedSubtree(key: ValueKey<String>('${_mode.name}-${prim.id}'), child: _content(prim)),
+                      child: KeyedSubtree(key: ValueKey<String>('${_mode.name}-${prim.id}-$_fanned'), child: _content(prim)),
+                    ),
+                      ),
                     ),
                   ),
                 ),
@@ -335,7 +393,9 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
           height: bubRect.height,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: _doSwap,
+            onTap: () => _mode == _M.expanded ? _doSwap() : _expand(),
+            onHorizontalDragUpdate: _hUpdate,
+            onHorizontalDragEnd: _hEnd,
             child: Opacity(
               opacity: ((g - .45) * 2).clamp(0.0, 1.0).toDouble(),
               child: ClipRRect(
@@ -372,6 +432,15 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
       case _M.alert:
         return ActivityAlert(activity: act);
       case _M.expanded:
+        if (_fanned) {
+          final all = ctl.visible.take(4).toList();
+          return Column(children: <Widget>[
+            for (var i = 0; i < all.length; i++) ...<Widget>[
+              if (i > 0) Container(height: 10, alignment: Alignment.center, child: Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 22), color: Colors.white.withAlpha(30))),
+              SizedBox(height: _cardH(all[i]), child: ActivityExpanded(activity: all[i], onClose: _collapse)),
+            ],
+          ]);
+        }
         return ActivityExpanded(activity: act, onClose: _collapse);
     }
   }
@@ -386,6 +455,8 @@ class _IslandPainter extends CustomPainter {
     required this.bubble,
     required this.bubbleR,
     required this.bubbleRect,
+    required this.peek,
+    required this.accent,
     required this.capC,
     required this.capR,
     required this.neck,
@@ -398,6 +469,8 @@ class _IslandPainter extends CustomPainter {
   final Offset? bubble;
   final double bubbleR;
   final Rect bubbleRect;
+  final int peek;
+  final Color accent;
   final Offset capC;
   final double capR;
   final bool neck;
@@ -411,9 +484,20 @@ class _IslandPainter extends CustomPainter {
     final rr = RRect.fromRectAndRadius(island, Radius.circular(radius));
     final b = bubble;
     final shadow = Colors.black.withAlpha(90);
+    // soft accent glow under bigger states
+    if (island.height > 60) {
+      canvas.drawRRect(rr.inflate(1), Paint()..color = accent.withAlpha((alpha * 46).round())..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16));
+    }
+    // cards stacked behind the main one (more notifications waiting)
+    for (var k = peek; k >= 1; k--) {
+      final r2 = RRect.fromLTRBR(island.left + 16.0 * k, island.bottom - 34, island.right - 16.0 * k, island.bottom + 9.0 * k, Radius.circular(radius * .8));
+      canvas.drawRRect(r2, Paint()..color = Color.lerp(Colors.black, const Color(0xFF2A2A2E), k * .35)!.withAlpha((alpha * 255).round()));
+      canvas.drawRRect(r2.deflate(.5), Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = Colors.white.withAlpha(26));
+    }
     // shapes are filled separately: overlapping sub-paths could cancel out (winding)
     canvas.drawShadow(Path()..addRRect(rr), shadow, 6, false);
     canvas.drawRRect(rr, fill);
+    canvas.drawRRect(rr, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Colors.white.withAlpha((alpha * 20).round()), Colors.transparent]).createShader(island));
     if (b != null && bubbleR > .5) {
       final circle = Path()..addRRect(RRect.fromRectAndRadius(bubbleRect, Radius.circular(math.min(bubbleRect.width, bubbleRect.height) / 2)));
       canvas.drawShadow(circle, shadow, 5, false);

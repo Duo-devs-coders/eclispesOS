@@ -315,6 +315,8 @@ class _ExclipseSettingsPageState extends State<ExclipseSettingsPage> {
         footer: 'Islands show inside the launcher. Real notifications need Notification Access (System tab).',
         children: <Widget>[
           SettingsTile(title: 'Send one notification', icon: Icons.notifications_active_rounded, iconColor: const Color(0xFFFF9F0A), onTap: () => IslandController.i.demo(count: 1)),
+          SettingsTile(title: 'Preview island controls', subtitle: 'Brightness, volume, flashlight, stopwatch', icon: Icons.tune_rounded, iconColor: const Color(0xFF0A84FF), onTap: () => IslandController.i.showControls()),
+          SettingsTile(title: 'Send three (stack preview)', subtitle: 'Tap the island, then swipe down on it to fan the stack', icon: Icons.filter_3_rounded, iconColor: const Color(0xFFBF5AF2), onTap: () => IslandController.i.demo(count: 3)),
           SettingsTile(title: 'Send two at once', subtitle: 'Shows the second one as a floating bubble', icon: Icons.filter_2_rounded, iconColor: const Color(0xFFFF453A), onTap: () => IslandController.i.demo(count: 2)),
           SettingsTile(title: 'Clear island', icon: Icons.clear_all_rounded, iconColor: const Color(0xFF8E8E93), onTap: () => IslandController.i.clearAll()),
         ],
@@ -357,6 +359,8 @@ class _ExclipseSettingsPageState extends State<ExclipseSettingsPage> {
       SettingsGroup(title: 'Position & size', children: <Widget>[
         SettingsSlider(title: 'Horizontal offset', value: p.islandOffsetX, min: -120, max: 120, display: p.islandOffsetX.round().toString(), onChanged: (v) => p.islandOffsetX = v),
         SettingsSlider(title: 'Vertical offset', value: p.islandOffsetY, min: -10, max: 60, display: p.islandOffsetY.round().toString(), onChanged: (v) => p.islandOffsetY = v),
+        SettingsSlider(title: 'Closed island size', value: p.islandClosedScale, min: .7, max: 1.6, display: '${(p.islandClosedScale * 100).round()}%', onChanged: (v) => p.islandClosedScale = v),
+        SettingsSlider(title: 'Open island size', value: p.islandOpenScale, min: .7, max: 1.3, display: '${(p.islandOpenScale * 100).round()}%', onChanged: (v) => p.islandOpenScale = v),
         SettingsSlider(title: 'Scale', value: p.islandScale, min: .7, max: 1.3, display: '${(p.islandScale * 100).round()}%', onChanged: (v) => p.islandScale = v),
         SettingsSlider(title: 'Camera cutout size', value: p.cutoutSize, min: 8, max: 34, display: '${p.cutoutSize.round()}', onChanged: (v) => p.cutoutSize = v),
         if (p.island == IslandStyle.peel)

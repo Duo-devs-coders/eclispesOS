@@ -108,7 +108,43 @@ class _LockSettingsPageState extends State<LockSettingsPage> {
                 ]),
               ),
               SettingsSwitch(title: 'Liquid glass clock', subtitle: p.lockClock == LockClockStyle.glass ? 'Translucent digits that blur and bend the wallpaper' : 'Applies to the Glass style', value: p.lockGlass, onChanged: (v) => p.lockGlass = v),
+              SettingsChoice<String>(
+                title: 'Font',
+                value: p.lockFont,
+                options: const <String, String>{'sans-serif': 'Default', 'sans-serif-light': 'Light', 'sans-serif-condensed': 'Condensed', 'serif': 'Serif', 'monospace': 'Mono', 'casual': 'Casual', 'cursive': 'Script'},
+                onChanged: (v) => p.lockFont = v,
+              ),
+              SettingsSwitch(title: 'Auto clock position', subtitle: 'Off lets you place the clock anywhere', value: p.lockClockY < 0, onChanged: (v) => p.lockClockY = v ? -1 : .18),
+              if (p.lockClockY >= 0) ...<Widget>[
+                SettingsSlider(title: 'Clock left / right', value: p.lockClockX, min: -1, max: 1, display: p.lockClockX.toStringAsFixed(2), onChanged: (v) => p.lockClockX = v),
+                SettingsSlider(title: 'Clock up / down', value: p.lockClockY, min: 0, max: .75, display: '${(p.lockClockY * 100).round()}%', onChanged: (v) => p.lockClockY = v),
+              ],
               SettingsSwitch(title: 'Show date', value: p.lockShowDate, onChanged: (v) => p.lockShowDate = v),
+            ]),
+            if (p.lockShowDate)
+              SettingsGroup(title: 'Date', children: <Widget>[
+                SettingsSlider(title: 'Size', value: p.lockDateSize, min: 11, max: 34, display: '${p.lockDateSize.round()}', onChanged: (v) => p.lockDateSize = v),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+                  child: Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: <Widget>[
+                    const Text('Colour', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                    for (final c in const <int>[0xFFFFFFFF, 0xFF5EC8FF, 0xFF7CFFB2, 0xFFFF7AA8, 0xFFFFB86B, 0xFFB38CFF, 0xFFFFE066])
+                      GestureDetector(
+                        onTap: () => p.lockDateColor = c,
+                        child: Container(width: 32, height: 32, decoration: BoxDecoration(shape: BoxShape.circle, color: Color(c), border: Border.all(color: p.lockDateColor == c ? Colors.white : Colors.white24, width: p.lockDateColor == c ? 3 : 1))),
+                      ),
+                  ]),
+                ),
+                SettingsSwitch(title: 'Auto date position', subtitle: 'Sits just above the clock', value: p.lockDateY < 0, onChanged: (v) => p.lockDateY = v ? -1 : .1),
+                if (p.lockDateY >= 0) ...<Widget>[
+                  SettingsSlider(title: 'Date left / right', value: p.lockDateX, min: -1, max: 1, display: p.lockDateX.toStringAsFixed(2), onChanged: (v) => p.lockDateX = v),
+                  SettingsSlider(title: 'Date up / down', value: p.lockDateY, min: 0, max: .8, display: '${(p.lockDateY * 100).round()}%', onChanged: (v) => p.lockDateY = v),
+                ],
+              ]),
+            SettingsGroup(title: 'Sizes & behaviour', children: <Widget>[
+              SettingsSlider(title: 'Fingerprint & shortcuts size', value: p.lockUiScale, min: .5, max: 1.2, display: '${(p.lockUiScale * 100).round()}%', onChanged: (v) => p.lockUiScale = v),
+              SettingsSlider(title: 'Notification size', value: p.lockNotifScale, min: .5, max: 1.1, display: '${(p.lockNotifScale * 100).round()}%', onChanged: (v) => p.lockNotifScale = v),
+              SettingsSwitch(title: 'Lock when screen turns off', subtitle: 'Show this lock screen every time you wake the phone', value: p.lockOnScreenOff, onChanged: (v) => p.lockOnScreenOff = v),
             ]),
             SettingsGroup(title: 'Lock widgets', footer: 'Choose up to three. They sit under the clock.', children: <Widget>[
               Padding(

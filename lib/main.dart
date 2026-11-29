@@ -9,6 +9,8 @@ import 'theme/exclipse_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // a one-frame layout hiccup must never flash a red/grey error screen over the launcher
+  ErrorWidget.builder = (details) => const SizedBox.shrink();
   await Prefs.i.load();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
