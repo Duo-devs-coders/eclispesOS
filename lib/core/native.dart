@@ -169,6 +169,10 @@ class Native {
   static Future<double> getVolume() async => (await _call<double>(_system, 'getVolume')) ?? .5;
   static Future<void> setVolume(double v) => _call<void>(_system, 'setVolume', {'value': v});
   static Future<double> getBrightness() async => (await _call<double>(_system, 'getBrightness')) ?? .6;
+  static Future<int> torchMax() async => (await _call<int>(_system, 'torchMax')) ?? 1;
+  static Future<bool> setTorchLevel(int level) async => (await _call<bool>(_system, 'setTorch', {'on': level > 0, 'level': level})) ?? false;
+  static Future<String> recStart() async => (await _call<String>(_system, 'recStart')) ?? 'error';
+  static Future<String?> recStop() => _call<String>(_system, 'recStop');
   static Future<void> setBrightness(double v) => _call<void>(_system, 'setBrightness', {'value': v});
   static Future<Uint8List?> systemWallpaper() => _call<Uint8List>(_system, 'systemWallpaper');
   static Future<String?> pickImage() => _call<String>(_system, 'pickImage');

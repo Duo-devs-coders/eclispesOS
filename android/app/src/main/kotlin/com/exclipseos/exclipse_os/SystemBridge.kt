@@ -26,6 +26,8 @@ class SystemBridge(private val activity: Activity, messenger: BinaryMessenger) {
     private var pickKind: String = "wallpaper"
     private val reqPick = 7301
     private var torchOn = false
+    private var recorder: android.media.MediaRecorder? = null
+    private var recFile: File? = null
 
     init {
         channel.setMethodCallHandler { call, result ->
@@ -82,19 +84,89 @@ class SystemBridge(private val activity: Activity, messenger: BinaryMessenger) {
             }
             "setTorch" -> {
                 val on = call.argument<Boolean>("on") ?: false
+                val level = call.argument<Int>("level") ?: 0
                 val cm = activity.getSystemService(Context.CAMERA_SERVICE) as CameraManager
                 var ok = false
                 for (id in cm.cameraIdList) {
                     val has = cm.getCameraCharacteristics(id)
                         .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE)
                     if (has == true) {
-                        cm.setTorchMode(id, on)
+                        if (on && level > 0 && Build.VERSION.SDK_INT >= 33) {
+                            val max = cm.getCameraCharacteristics(id)
+                                .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+                            if (max > 1) {
+                                cm.turnOnTorchWithStrengthLevel(id, level.coerceIn(1, max))
+                            } else {
+                                cm.setTorchMode(id, true)
+                            }
+                        } else {
+                            cm.setTorchMode(id, on)
+                        }
                         torchOn = on
                         ok = true
                         break
                     }
                 }
                 result.success(ok)
+            }
+            "torchMax" -> {
+                var max = 1
+                if (Build.VERSION.SDK_INT >= 33) {
+                    val cm = activity.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                    for (id in cm.cameraIdList) {
+                        val ch = cm.getCameraCharacteristics(id)
+                        if (ch.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true) {
+                            max = ch.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+                            break
+                        }
+                    }
+                }
+                result.success(max)
+            }
+            "recStart" -> {
+                if (activity.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    activity.requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7302)
+                    result.success("permission")
+                } else {
+                    try {
+                        val dir = activity.getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC) ?: activity.filesDir
+                        val f = File(dir, "recording_" + System.currentTimeMillis() + ".m4a")
+                        @Suppress("DEPRECATION")
+                        val r = if (Build.VERSION.SDK_INT >= 31) android.media.MediaRecorder(activity) else android.media.MediaRecorder()
+                        r.setAudioSource(android.media.MediaRecorder.AudioSource.MIC)
+                        r.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+                        r.setAudioEncoder(android.media.MediaRecorder.AudioEncoder.AAC)
+                        r.setAudioEncodingBitRate(128000)
+                        r.setAudioSamplingRate(44100)
+                        r.setOutputFile(f.absolutePath)
+                        r.prepare()
+                        r.start()
+                        recorder = r
+                        recFile = f
+                        result.success("ok")
+                    } catch (e: Exception) {
+                        recorder = null
+                        result.success("error")
+                    }
+                }
+            }
+            "recStop" -> {
+                val r = recorder
+                val f = recFile
+                recorder = null
+                var path: String? = null
+                if (r != null) {
+                    try {
+                        r.stop()
+                        path = f?.absolutePath
+                    } catch (_: Exception) {
+                    }
+                    try {
+                        r.release()
+                    } catch (_: Exception) {
+                    }
+                }
+                result.success(path)
             }
             "getTorch" -> result.success(torchOn)
             "getVolume" -> {

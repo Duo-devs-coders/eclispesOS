@@ -97,7 +97,7 @@ class ActivityExpanded extends StatelessWidget {
       case ActivityKind.charging:
         return _charging();
       case ActivityKind.control:
-        return const ControlsPanel();
+        return ControlsPanel(id: activity.id);
       case ActivityKind.progress:
       case ActivityKind.notification:
         return _notification();

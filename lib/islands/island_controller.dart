@@ -86,21 +86,33 @@ class IslandController extends ChangeNotifier {
 
   /// Opens the control panel (brightness, volume, flashlight, stopwatch) as an activity.
   void showControls() {
-    if (!(Prefs.i.fnBrightness || Prefs.i.fnVolume || Prefs.i.fnTorch || Prefs.i.fnStopwatch)) return;
-    if (_entries.containsKey('ctl')) {
-      dismiss('ctl');
+    if (!(Prefs.i.fnBrightness || Prefs.i.fnVolume || Prefs.i.fnTorch || Prefs.i.fnStopwatch || Prefs.i.fnRecorder)) return;
+    _showCard('ctl', 'Controls', Icons.tune_rounded, const Color(0xFFFFFFFF));
+  }
+
+  /// Brightness, volume and the flashlight each open as their own island card.
+  void showBrightness() => _showCard('ctl_bright', 'Brightness', Icons.wb_sunny_rounded, const Color(0xFFFFD60A));
+  void showVolume() => _showCard('ctl_vol', 'Volume', Icons.volume_up_rounded, const Color(0xFF0A84FF));
+  void showTorch() => _showCard('ctl_torch', 'Flashlight', Icons.flashlight_on_rounded, const Color(0xFFFFD60A));
+
+  void _showCard(String id, String title, IconData glyph, Color accent) {
+    for (final k in const <String>['ctl', 'ctl_bright', 'ctl_vol', 'ctl_torch']) {
+      if (k != id && _entries.containsKey(k)) dismiss(k);
+    }
+    if (_entries.containsKey(id)) {
+      dismiss(id);
       return;
     }
     Haptic.medium();
     _add(
       _Entry(
-        const IslandActivity(id: 'ctl', kind: ActivityKind.control, title: 'Controls', subtitle: '', accent: Color(0xFFFFFFFF), glyph: Icons.tune_rounded),
+        IslandActivity(id: id, kind: ActivityKind.control, title: title, subtitle: '', accent: accent, glyph: glyph),
         priority: 9,
         lifetime: const Duration(seconds: 25),
       ),
       announce: false,
     );
-    _pinnedId = 'ctl';
+    _pinnedId = id;
     notifyListeners();
   }
 

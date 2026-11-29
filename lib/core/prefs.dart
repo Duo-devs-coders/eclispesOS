@@ -250,6 +250,8 @@ class Prefs extends ChangeNotifier {
   set fnVolume(bool v) => _put('fnVolume', v);
   bool get fnTorch => _b('fnTorch', true);
   set fnTorch(bool v) => _put('fnTorch', v);
+  bool get fnRecorder => _b('fnRecorder', true);
+  set fnRecorder(bool v) => _put('fnRecorder', v);
   bool get fnStopwatch => _b('fnStopwatch', true);
   set fnStopwatch(bool v) => _put('fnStopwatch', v);
   bool get islandIdle => _b('islandIdle', false);

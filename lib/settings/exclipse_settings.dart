@@ -316,7 +316,10 @@ class _ExclipseSettingsPageState extends State<ExclipseSettingsPage> {
         footer: 'Islands show inside the launcher. Real notifications need Notification Access (System tab).',
         children: <Widget>[
           SettingsTile(title: 'Send one notification', icon: Icons.notifications_active_rounded, iconColor: const Color(0xFFFF9F0A), onTap: () => IslandController.i.demo(count: 1)),
-          SettingsTile(title: 'Preview island controls', subtitle: 'Brightness, volume, flashlight, stopwatch', icon: Icons.tune_rounded, iconColor: const Color(0xFF0A84FF), onTap: () => IslandController.i.showControls()),
+          SettingsTile(title: 'Preview island controls', subtitle: 'Stopwatch, voice recorder and shortcuts', icon: Icons.tune_rounded, iconColor: const Color(0xFF0A84FF), onTap: () => IslandController.i.showControls()),
+          SettingsTile(title: 'Preview brightness card', icon: Icons.wb_sunny_rounded, iconColor: const Color(0xFFFFD60A), onTap: () => IslandController.i.showBrightness()),
+          SettingsTile(title: 'Preview volume card', icon: Icons.volume_up_rounded, iconColor: const Color(0xFF0A84FF), onTap: () => IslandController.i.showVolume()),
+          SettingsTile(title: 'Preview flashlight card', icon: Icons.flashlight_on_rounded, iconColor: const Color(0xFFFF9F0A), onTap: () => IslandController.i.showTorch()),
           SettingsTile(title: 'Send three (stack preview)', subtitle: 'Tap the island, then swipe down on it to fan the stack', icon: Icons.filter_3_rounded, iconColor: const Color(0xFFBF5AF2), onTap: () => IslandController.i.demo(count: 3)),
           SettingsTile(title: 'Send two at once', subtitle: 'Shows the second one as a floating bubble', icon: Icons.filter_2_rounded, iconColor: const Color(0xFFFF453A), onTap: () => IslandController.i.demo(count: 2)),
           SettingsTile(title: 'Clear island', icon: Icons.clear_all_rounded, iconColor: const Color(0xFF8E8E93), onTap: () => IslandController.i.clearAll()),
@@ -376,9 +379,10 @@ class _ExclipseSettingsPageState extends State<ExclipseSettingsPage> {
       ]),
       SettingsGroup(title: 'Island controls', footer: 'Long-press the top-centre of the screen (when no island is showing) to open the control panel. Switch each function on or off here.', children: <Widget>[
         SettingsTile(title: 'Open controls now', icon: Icons.tune_rounded, iconColor: const Color(0xFF0A84FF), onTap: () => IslandController.i.showControls()),
-        SettingsSwitch(title: 'Brightness slider', value: p.fnBrightness, onChanged: (v) => p.fnBrightness = v),
-        SettingsSwitch(title: 'Volume slider', value: p.fnVolume, onChanged: (v) => p.fnVolume = v),
-        SettingsSwitch(title: 'Flashlight', value: p.fnTorch, onChanged: (v) => p.fnTorch = v),
+        SettingsSwitch(title: 'Brightness card', subtitle: 'Its own island card, opened from the controls panel', value: p.fnBrightness, onChanged: (v) => p.fnBrightness = v),
+        SettingsSwitch(title: 'Volume card', subtitle: 'Its own island card, opened from the controls panel', value: p.fnVolume, onChanged: (v) => p.fnVolume = v),
+        SettingsSwitch(title: 'Flashlight card', subtitle: 'Brightness levels on supported phones', value: p.fnTorch, onChanged: (v) => p.fnTorch = v),
+        SettingsSwitch(title: 'Voice recorder', subtitle: 'Records to the app\'s Music folder', value: p.fnRecorder, onChanged: (v) => p.fnRecorder = v),
         SettingsSwitch(title: 'Stopwatch', value: p.fnStopwatch, onChanged: (v) => p.fnStopwatch = v),
       ]),
       SettingsGroup(title: 'More', children: <Widget>[

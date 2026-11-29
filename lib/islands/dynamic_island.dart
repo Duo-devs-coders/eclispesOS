@@ -161,7 +161,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
 
   double _cardH(IslandActivity? a) {
     final k = a?.kind;
-    return k == ActivityKind.media ? 190.0 : (k == ActivityKind.charging ? 124.0 : (k == ActivityKind.control ? ControlsPanel.height() : 172.0));
+    return k == ActivityKind.media ? 190.0 : (k == ActivityKind.charging ? 124.0 : (k == ActivityKind.control ? ControlsPanel.heightFor(a?.id ?? 'ctl') : 172.0));
   }
 
   void _collapse() {
