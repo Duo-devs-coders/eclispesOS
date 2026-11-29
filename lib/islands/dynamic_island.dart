@@ -192,7 +192,13 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
   void _hEnd(DragEndDetails d) {
     if (_mode == _M.expanded) return;
     final v = d.primaryVelocity ?? 0;
-    if (ctl.secondary != null && (_dx.value.abs() > 16 || v.abs() > 350)) _doSwap();
+    if (ctl.secondary != null && (_dx.value.abs() > 16 || v.abs() > 350)) {
+      _doSwap();
+    } else if (ctl.secondary == null && ctl.primary != null && (_dx.value.abs() > 44 || v.abs() > 600)) {
+      // like iOS: swiping a lone activity away sends the island back to its idle pill
+      Haptic.light();
+      ctl.dismiss(ctl.primary!.id);
+    }
     _springBack();
   }
 
@@ -234,12 +240,20 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     _swap.to(0, stiffness: IslandMotion.k(150), damping: IslandMotion.d(14, 150));
   }
 
+  DateTime _lastTap = DateTime.fromMillisecondsSinceEpoch(0);
+
   void _tap() {
     final prim = ctl.primary;
     if (prim == null) return;
-    if (_mode == _M.alert && prim.notification != null) {
+    final now = DateTime.now();
+    final dbl = now.difference(_lastTap).inMilliseconds < 320;
+    _lastTap = now;
+    // double tap = open the app the activity came from (first tap already expanded it)
+    if (dbl && prim.notification != null) {
+      Haptic.medium();
       NotificationHub.i.open(prim.notification!);
       ctl.dismiss(prim.id);
+      _collapse();
       return;
     }
     if (_mode == _M.compact || _mode == _M.alert) _expand();

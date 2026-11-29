@@ -65,6 +65,21 @@ class _LockSettingsPageState extends State<LockSettingsPage> {
                 ),
               ),
             ),
+            SettingsGroup(title: 'Layout', footer: 'Tip: double-tap or long-press the preview above to open it full-screen. On the real lock screen, long-press an empty spot. Drag the clock, date, widgets and notifications anywhere; the fingerprint and shortcuts stay fixed.', children: <Widget>[
+              SettingsTile(
+                title: 'Edit layout',
+                subtitle: 'Move things with your finger',
+                icon: Icons.open_with_rounded,
+                iconColor: const Color(0xFF0A84FF),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  fullscreenDialog: true,
+                  builder: (ctx) => Scaffold(
+                    backgroundColor: Colors.black,
+                    body: LockScreen(preview: true, startEditing: true, apps: widget.apps, onUnlocked: () {}, onEditDone: () => Navigator.of(ctx).pop()),
+                  ),
+                )),
+              ),
+            ]),
             SettingsGroup(title: 'General', footer: 'The lock screen is a mock lock for the launcher. It does not replace Android\'s real lock screen.', children: <Widget>[
               SettingsSwitch(title: 'Show on launch', subtitle: 'Display it when ExclipseOS opens', icon: Icons.lock_rounded, iconColor: const Color(0xFF5E5CE6), value: p.lockEnabled, onChanged: (v) => p.lockEnabled = v),
               SettingsSwitch(title: 'Fingerprint', subtitle: 'Tap the sensor icon to unlock', icon: Icons.fingerprint_rounded, value: p.lockFingerprint, onChanged: (v) => p.lockFingerprint = v),

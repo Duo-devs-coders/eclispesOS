@@ -322,6 +322,8 @@ class Prefs extends ChangeNotifier {
   set lockFont(String v) => _put('lockFont', v);
   double get lockUiScale => _d('lockUiScale', .8);
   set lockUiScale(double v) => _put('lockUiScale', v);
+  double get lockNotifY => _d('lockNotifY', -1.0);
+  set lockNotifY(double v) => _put('lockNotifY', v);
   double get lockNotifScale => _d('lockNotifScale', .82);
   set lockNotifScale(double v) => _put('lockNotifScale', v);
   double get lockClockSize => _d('lockClockSize', .75);

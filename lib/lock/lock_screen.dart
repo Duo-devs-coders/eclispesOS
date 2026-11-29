@@ -13,6 +13,7 @@ import '../launcher/models/home_item.dart';
 import '../launcher/ui/app_icon.dart';
 import '../launcher/ui/builtin_widgets.dart';
 import '../launcher/ui/wallpaper.dart';
+import '../settings/settings_ui.dart';
 
 const List<String> kLockWidgetKinds = <String>['battery', 'date', 'clock', 'countdown', 'yearprogress', 'todo', 'pomodoro', 'toggles', 'media'];
 const List<String> _days = <String>['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -31,7 +32,9 @@ String unlockAnimLabel(UnlockAnim a) => switch (a) {
 
 /// Mock lock screen: glass clock, notification stack, widgets, fingerprint, 7 unlock animations.
 class LockScreen extends StatefulWidget {
-  const LockScreen({super.key, this.controller, this.onUnlockStart, required this.onUnlocked, this.onApp, this.apps = const <LauncherApp>[], this.preview = false});
+  const LockScreen({super.key, this.controller, this.onUnlockStart, required this.onUnlocked, this.onApp, this.apps = const <LauncherApp>[], this.preview = false, this.startEditing = false, this.onEditDone});
+  final bool startEditing;
+  final VoidCallback? onEditDone;
   final VoidCallback onUnlocked;
   final VoidCallback? onUnlockStart;
   final LockController? controller;
@@ -56,7 +59,126 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   late final AnimationController _shine = AnimationController(vsync: this, duration: const Duration(seconds: 7));
   UnlockAnim _anim = UnlockAnim.ripple;
   bool _busy = false;
+  late bool _edit = widget.startEditing;
   bool _torch = false;
+
+  void _openEditor() {
+    Haptic.medium();
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (ctx) => Scaffold(
+        backgroundColor: Colors.black,
+        body: LockScreen(preview: true, startEditing: true, apps: widget.apps, onUnlocked: () {}, onEditDone: () => Navigator.of(ctx).pop()),
+      ),
+    ));
+  }
+
+  void _endEdit() {
+    setState(() => _edit = false);
+    widget.onEditDone?.call();
+  }
+
+  void _resetPositions() {
+    final p = Prefs.i;
+    p.lockClockX = 0;
+    p.lockClockY = -1;
+    p.lockDateX = 0;
+    p.lockDateY = -1;
+    p.lockWidgetsAuto = true;
+    p.lockNotifY = -1;
+  }
+
+  void _quickSettings() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1C1C1E),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (ctx) => ListenableBuilder(
+        listenable: Prefs.i,
+        builder: (context, _) {
+          final p = Prefs.i;
+          return DefaultTextStyle(
+            style: const TextStyle(color: Colors.white, decoration: TextDecoration.none),
+            child: SafeArea(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .72),
+                child: ListView(padding: const EdgeInsets.fromLTRB(4, 12, 4, 12), children: <Widget>[
+                  Center(child: Container(width: 38, height: 5, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(3)))),
+                  const Padding(padding: EdgeInsets.fromLTRB(18, 14, 18, 4), child: Text('Customise lock screen', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
+                  const Padding(padding: EdgeInsets.fromLTRB(18, 0, 18, 6), child: Text('Drag the clock, date, widgets and notifications with your finger. The fingerprint and shortcuts stay put.', style: TextStyle(fontSize: 12.5, color: Colors.white60))),
+                  SettingsSlider(title: 'Clock size', value: p.lockClockSize, min: .4, max: 1.4, display: '${(p.lockClockSize * 100).round()}%', onChanged: (v) => p.lockClockSize = v),
+                  SettingsSlider(title: 'Date size', value: p.lockDateSize, min: 11, max: 34, display: '${p.lockDateSize.round()}', onChanged: (v) => p.lockDateSize = v),
+                  SettingsSlider(title: 'Notification size', value: p.lockNotifScale, min: .5, max: 1.1, display: '${(p.lockNotifScale * 100).round()}%', onChanged: (v) => p.lockNotifScale = v),
+                  SettingsSlider(title: 'Fingerprint & shortcuts', value: p.lockUiScale, min: .5, max: 1.2, display: '${(p.lockUiScale * 100).round()}%', onChanged: (v) => p.lockUiScale = v),
+                  SettingsChoice<String>(
+                    title: 'Font',
+                    value: p.lockFont,
+                    options: const <String, String>{'sans-serif': 'Default', 'sans-serif-light': 'Light', 'sans-serif-condensed': 'Condensed', 'serif': 'Serif', 'monospace': 'Mono', 'casual': 'Casual', 'cursive': 'Script'},
+                    onChanged: (v) => p.lockFont = v,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
+                    child: Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: <Widget>[
+                      const Text('Clock colour', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      for (final c in const <int>[0xFFFFFFFF, 0xFF5EC8FF, 0xFF7CFFB2, 0xFFFF7AA8, 0xFFFFB86B, 0xFFB38CFF, 0xFFFFE066])
+                        GestureDetector(
+                          onTap: () => p.lockClockColor = c,
+                          child: Container(width: 32, height: 32, decoration: BoxDecoration(shape: BoxShape.circle, color: Color(c), border: Border.all(color: p.lockClockColor == c ? Colors.white : Colors.white24, width: p.lockClockColor == c ? 3 : 1))),
+                        ),
+                    ]),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
+                    child: Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: <Widget>[
+                      const Text('Date colour', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      for (final c in const <int>[0xFFFFFFFF, 0xFF5EC8FF, 0xFF7CFFB2, 0xFFFF7AA8, 0xFFFFB86B, 0xFFB38CFF, 0xFFFFE066])
+                        GestureDetector(
+                          onTap: () => p.lockDateColor = c,
+                          child: Container(width: 32, height: 32, decoration: BoxDecoration(shape: BoxShape.circle, color: Color(c), border: Border.all(color: p.lockDateColor == c ? Colors.white : Colors.white24, width: p.lockDateColor == c ? 3 : 1))),
+                        ),
+                    ]),
+                  ),
+                  SettingsSwitch(title: 'Liquid glass clock', value: p.lockGlass, onChanged: (v) => p.lockGlass = v),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+                    child: Row(children: <Widget>[
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () {
+                            Haptic.tap();
+                            _resetPositions();
+                          },
+                          child: Container(padding: const EdgeInsets.symmetric(vertical: 13), alignment: Alignment.center, decoration: BoxDecoration(color: Colors.white.withAlpha(24), borderRadius: BorderRadius.circular(16)), child: const Text('Reset positions', style: TextStyle(fontWeight: FontWeight.w700))),
+                        ),
+                      ),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _editBar(EdgeInsets pad) => Positioned(
+        top: pad.top + 8,
+        left: 14,
+        right: 14,
+        child: Row(children: <Widget>[
+          GestureDetector(
+            onTap: _endEdit,
+            child: Container(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)), child: const Text('Done', style: TextStyle(color: Colors.black, fontSize: 15, fontWeight: FontWeight.w800, decoration: TextDecoration.none))),
+          ),
+          const Spacer(),
+          GestureDetector(
+            onTap: _quickSettings,
+            child: Container(width: 42, height: 42, decoration: BoxDecoration(color: Colors.white.withAlpha(46), shape: BoxShape.circle, border: Border.all(color: Colors.white38)), child: const Icon(Icons.tune_rounded, color: Colors.white, size: 22)),
+          ),
+        ]),
+      );
   Offset _origin = const Offset(.5, .82);
   double _drag = 0;
   bool _hasPass = false;
@@ -124,7 +246,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   Future<void> _fingerprint() => scanWith(null);
 
   Future<void> scanWith(ScanEffect? e) async {
-    if (_busy || _scanning) return;
+    if (_busy || _scanning || _edit) return;
     _scanning = true;
     _fired = false;
     setState(() => _fx = e ?? Prefs.i.lockScan);
@@ -146,10 +268,16 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
       builder: (context, _) {
         final p = Prefs.i;
         final content = _content(size, pad, p);
+        final inPreviewThumb = widget.preview && !widget.startEditing;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onVerticalDragUpdate: !p.lockSwipe || widget.preview ? null : (d) => _drag = (_drag - d.delta.dy).clamp(0.0, 400.0).toDouble(),
-          onVerticalDragEnd: !p.lockSwipe || widget.preview
+          onLongPress: _edit || _busy ? null : (inPreviewThumb ? _openEditor : () {
+            Haptic.medium();
+            setState(() => _edit = true);
+          }),
+          onDoubleTap: inPreviewThumb ? _openEditor : null,
+          onVerticalDragUpdate: !p.lockSwipe || widget.preview || _edit ? null : (d) => _drag = (_drag - d.delta.dy).clamp(0.0, 400.0).toDouble(),
+          onVerticalDragEnd: !p.lockSwipe || widget.preview || _edit
               ? null
               : (d) {
                   if (_drag > 110 || (d.primaryVelocity ?? 0) < -900) {
@@ -234,16 +362,43 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     final fpTop = size.height - fpBottom - 96 * us;
     final nh = 112 * p.lockNotifScale;
     final wBottom = p.lockWidgets.isNotEmpty ? _widgetTop(size, pad, p) + p.lockWidgetsH + 8 : 0.0;
-    final nTop = math.max(pad.top + 40, math.min(math.max(cardTop, wBottom), fpTop - nh - 10));
+    final nAuto = math.max(pad.top + 40, math.min(math.max(cardTop, wBottom), fpTop - nh - 10));
+    final nTop = p.lockNotifY >= 0 ? (size.height * p.lockNotifY).clamp(pad.top + 40, size.height - nh - 20).toDouble() : nAuto;
+    final wTop = _widgetTop(size, pad, p);
     _fpOrigin = Offset(.5, (size.height - pad.bottom - (p.lockShortcuts ? 130 : 50) - (_hasPass && !widget.preview ? 26 : 0) - 48 * p.lockUiScale) / size.height);
     return Stack(fit: StackFit.expand, children: <Widget>[
       const WallpaperLayer(),
       Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Colors.black.withAlpha(30), Colors.transparent, Colors.black.withAlpha(110)]))))
       ,
-      _TimeBlock(shine: _shine, size: size, pad: pad),
+      _TimeBlock(shine: _shine, size: size, pad: pad, editing: _edit),
       if (p.lockWidgets.isNotEmpty)
-        Positioned(left: 20, right: 20, top: _widgetTop(size, pad, p), height: p.lockWidgetsH, child: _widgetRow(p)),
-      if (p.lockNotifs) Positioned(left: 14, right: 14, top: nTop, height: nh, child: FittedBox(fit: BoxFit.contain, alignment: Alignment.topCenter, child: SizedBox(width: size.width - 28, height: 112, child: _NotifStack(apps: widget.apps)))),
+        Positioned(
+          left: 20,
+          right: 20,
+          top: wTop,
+          height: p.lockWidgetsH,
+          child: _Movable(
+            editing: _edit,
+            onMove: (d, _) {
+              p.lockWidgetsAuto = false;
+              p.lockWidgetsY = ((wTop + d.dy) / size.height).clamp(.05, .85).toDouble();
+            },
+            child: _widgetRow(p),
+          ),
+        ),
+      if (p.lockNotifs)
+        Positioned(
+          left: 14,
+          right: 14,
+          top: nTop,
+          height: nh,
+          child: _Movable(
+            editing: _edit,
+            onMove: (d, _) => p.lockNotifY = ((nTop + d.dy) / size.height).clamp(.05, .9).toDouble(),
+            child: FittedBox(fit: BoxFit.contain, alignment: Alignment.topCenter, child: SizedBox(width: size.width - 28, height: 112, child: _NotifStack(apps: widget.apps))),
+          ),
+        ),
+      if (_edit) _editBar(pad),
       if (p.lockFingerprint || (!p.lockSwipe && !_hasPass))
         Positioned(
           left: 0,
@@ -396,12 +551,35 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
 
 // ───────────────────────── time block ─────────────────────────
 class _TimeBlock extends StatefulWidget {
-  const _TimeBlock({required this.shine, required this.size, required this.pad});
+  const _TimeBlock({required this.shine, required this.size, required this.pad, this.editing = false});
+  final bool editing;
   final Animation<double> shine;
   final Size size;
   final EdgeInsets pad;
   @override
   State<_TimeBlock> createState() => _TimeBlockState();
+}
+
+/// While editing, wraps an item in a dashed-look frame that follows the finger.
+class _Movable extends StatelessWidget {
+  const _Movable({required this.editing, required this.onMove, required this.child});
+  final bool editing;
+  final void Function(Offset delta, double width) onMove;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!editing) return child;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onPanStart: (_) => Haptic.light(),
+      onPanUpdate: (d) => onMove(d.delta, context.size?.width ?? 0.0),
+      child: Container(
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Colors.white.withAlpha(14), border: Border.all(color: Colors.white.withAlpha(150), width: 1.4)),
+        child: child,
+      ),
+    );
+  }
 }
 
 class _TimeBlockState extends State<_TimeBlock> {
@@ -450,9 +628,40 @@ class _TimeBlockState extends State<_TimeBlock> {
         }
         if (p.lockClockY >= 0) top = size.height * p.lockClockY;
         final dateTop = p.lockDateY >= 0 ? size.height * p.lockDateY : math.max(widget.pad.top + 20, top - 34);
+        final clockTop = top;
+        void moveClock(Offset d, double w0) {
+          final w = w0 > 0 ? w0 : size.width * .6;
+          final room = math.max(1.0, (size.width - w) / 2);
+          p.lockClockX = (p.lockClockX + d.dx / room).clamp(-1.0, 1.0).toDouble();
+          p.lockClockY = ((clockTop + d.dy) / size.height).clamp(.02, .85).toDouble();
+        }
+
+        void moveDate(Offset d, double w0) {
+          final w = w0 > 0 ? w0 : 160.0;
+          final room = math.max(1.0, (size.width - 36 - w) / 2);
+          p.lockDateX = (p.lockDateX + d.dx / room).clamp(-1.0, 1.0).toDouble();
+          p.lockDateY = ((dateTop + d.dy) / size.height).clamp(.02, .9).toDouble();
+        }
+
         return Stack(fit: StackFit.expand, children: <Widget>[
-          if (p.lockShowDate) Positioned(top: dateTop, left: 0, right: 0, child: Align(alignment: Alignment(p.lockDateX, 0), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Text(date, style: TextStyle(color: Color(p.lockDateColor), fontSize: p.lockDateSize, fontWeight: FontWeight.w700, fontFamily: ff, decoration: TextDecoration.none, shadows: const <Shadow>[Shadow(blurRadius: 10, color: Color(0x66000000))]))))),
-          Positioned(top: top, left: 0, right: 0, child: Align(alignment: Alignment(p.lockClockX, 0), child: clock)),
+          if (p.lockShowDate)
+            Positioned(
+              top: dateTop,
+              left: 0,
+              right: 0,
+              child: Align(
+                alignment: Alignment(p.lockDateX, 0),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: _Movable(
+                    editing: widget.editing,
+                    onMove: moveDate,
+                    child: Text(date, style: TextStyle(color: Color(p.lockDateColor), fontSize: p.lockDateSize, fontWeight: FontWeight.w700, fontFamily: ff, decoration: TextDecoration.none, shadows: const <Shadow>[Shadow(blurRadius: 10, color: Color(0x66000000))])),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(top: top, left: 0, right: 0, child: Align(alignment: Alignment(p.lockClockX, 0), child: _Movable(editing: widget.editing, onMove: moveClock, child: clock))),
         ]);
       },
     );
