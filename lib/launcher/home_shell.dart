@@ -944,6 +944,17 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
                   _settle(_cc, false, 0);
                   _settle(_nc, true, 0);
                 },
+                onLock: () {
+                  _settle(_cc, false, 0);
+                  setState(() {
+                    _locked = true;
+                    _unlocking = false;
+                  });
+                },
+                onEditHome: () {
+                  _settle(_cc, false, 0);
+                  homeEngine.setEditMode(true);
+                },
               )),
           if (_folder != null) _folderOverlay(),
           if (_menu != null) QuickMenuOverlay(data: _menu!, onClose: _closeMenu),

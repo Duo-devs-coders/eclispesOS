@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+const List<String> kCcDefaultTiles = <String>['wifi', 'bluetooth', 'airplane', 'location', 'media', 'brightness', 'volume', 'torch', 'dnd', 'battery', 'notifs', 'glass', 'lock', 'edit'];
+
 enum GlassTier { light, medium, ultra }
 
 enum IconShape { squircle, rounded, circle, square }
@@ -274,6 +276,23 @@ class Prefs extends ChangeNotifier {
   // ───────────── Gestures ─────────────
   bool get gSearch => _b('gSearch', true);
   set gSearch(bool v) => _put('gSearch', v);
+  List<String> get ccTiles {
+    final v = _s('ccTiles');
+    if (v == null) return List<String>.of(kCcDefaultTiles);
+    return v.isEmpty ? <String>[] : v.split(',');
+  }
+
+  set ccTiles(List<String> v) => _put('ccTiles', v.join(','));
+  int get ccAccent => _n('ccAccent', 0xFF0A84FF);
+  set ccAccent(int v) => _put('ccAccent', v);
+  double get ccRadius => _d('ccRadius', 28.0);
+  set ccRadius(double v) => _put('ccRadius', v);
+  double get ccScale => _d('ccScale', 1.0);
+  set ccScale(double v) => _put('ccScale', v);
+  double get ccDim => _d('ccDim', .5);
+  set ccDim(double v) => _put('ccDim', v);
+  int get ccStyle => _n('ccStyle', 0);
+  set ccStyle(int v) => _put('ccStyle', v);
   bool get gControl => _b('gControl', true);
   set gControl(bool v) => _put('gControl', v);
   bool get gNotif => _b('gNotif', true);
