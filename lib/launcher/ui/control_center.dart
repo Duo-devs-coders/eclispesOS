@@ -109,9 +109,13 @@ class _ControlCenterOverlayState extends State<ControlCenterOverlay> {
           final dim = (p * 255 * Prefs.i.ccDim).round().clamp(0, 255);
           return Stack(fit: StackFit.expand, children: <Widget>[
             GestureDetector(onTap: widget.onClose, child: ColoredBox(color: Colors.black.withAlpha(dim))),
-            Transform.translate(
-              offset: Offset(0, -(1 - p) * h * .5),
-              child: Opacity(opacity: p, child: Transform.scale(scale: .92 + .08 * p, alignment: Alignment.topRight, child: _content(context, p))),
+            // Apple-style: the panel grows out of the top-right corner, following the finger
+            Opacity(
+              opacity: Curves.easeOut.transform((p * 1.4).clamp(0.0, 1.0).toDouble()),
+              child: Transform.translate(
+                offset: Offset((1 - p) * 26, -(1 - p) * h * .12),
+                child: Transform.scale(scale: .34 + .66 * Curves.easeOutCubic.transform(p), alignment: Alignment.topRight, child: _content(context, p)),
+              ),
             ),
           ]);
         },
@@ -133,10 +137,14 @@ class _ControlCenterOverlayState extends State<ControlCenterOverlay> {
       final def = kCcTiles.firstWhere((t) => t.id == ids[i]);
       final tw = def.w * u + (def.w - 1) * gap;
       final th = def.h * u * pr.ccScale;
-      final t = (prog * 1.7 - i * .045).clamp(0.0, 1.0).toDouble();
+      final t = (prog * 1.9 - .25 - i * .04).clamp(0.0, 1.0).toDouble();
+      final e = Curves.easeOutBack.transform(t);
       tiles.add(Opacity(
-        opacity: t,
-        child: Transform.scale(scale: .82 + .18 * Curves.easeOutBack.transform(t), child: SizedBox(width: tw, height: th, child: _tile(def, tw, th, accent, pr))),
+        opacity: Curves.easeOut.transform(t),
+        child: Transform.translate(
+          offset: Offset((1 - e) * 30, -(1 - e) * 30),
+          child: Transform.scale(scale: .5 + .5 * e, alignment: Alignment.topRight, child: SizedBox(width: tw, height: th, child: _tile(def, tw, th, accent, pr))),
+        ),
       ));
     }
     return SafeArea(
@@ -459,9 +467,10 @@ class _JellyState extends State<_Jelly> {
       onTap: widget.onTap,
       onLongPress: widget.onLong,
       child: TweenAnimationBuilder<Offset>(
-        tween: Tween<Offset>(end: _down ? const Offset(.92, .94) : const Offset(1, 1)),
-        duration: Duration(milliseconds: _down ? 90 : 450),
-        curve: _down ? Curves.easeOut : Curves.elasticOut,
+        // Apple modules swell slightly under the finger and spring back
+        tween: Tween<Offset>(end: _down ? const Offset(1.07, 1.07) : const Offset(1, 1)),
+        duration: Duration(milliseconds: _down ? 160 : 520),
+        curve: _down ? Curves.easeOutCubic : Curves.elasticOut,
         builder: (context, s, c) => Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(s.dx, s.dy, 1), child: c),
         child: widget.child,
       ),

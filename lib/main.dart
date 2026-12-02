@@ -4,6 +4,7 @@ import 'core/native.dart';
 import 'core/prefs.dart';
 import 'glass/glass_engine.dart';
 import 'launcher/home_shell.dart';
+import 'onboarding/onboarding.dart';
 import 'security/security_gate.dart';
 import 'theme/exclipse_theme.dart';
 
@@ -39,7 +40,9 @@ class ExclipseOS extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         title: 'ExclipseOS',
         theme: ExclipseTheme.build(Prefs.i),
-        home: LauncherSecurityGate(child: HomeShell(apps: apps)),
+        home: Prefs.i.onboarded
+            ? LauncherSecurityGate(child: HomeShell(apps: apps))
+            : const OnboardingScreen(),
       ),
     );
   }

@@ -31,7 +31,7 @@ class AppIcon extends StatelessWidget {
         final dpr = MediaQuery.devicePixelRatioOf(context);
         final bytes = app?.icon;
         final child = bytes != null
-            ? Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: (size * dpr).round(), filterQuality: FilterQuality.medium)
+            ? Image.memory(bytes, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true, cacheWidth: (size * dpr).round(), filterQuality: Prefs.i.lite ? FilterQuality.low : FilterQuality.medium)
             : Container(
                 width: size,
                 height: size,
@@ -41,9 +41,9 @@ class AppIcon extends StatelessWidget {
         return DecoratedBox(
           decoration: ShapeDecoration(
             shape: shape,
-            shadows: shadow ? const <BoxShadow>[BoxShadow(color: Color(0x40000000), blurRadius: 10, spreadRadius: -3, offset: Offset(0, 5))] : null,
+            shadows: shadow && !Prefs.i.lite ? const <BoxShadow>[BoxShadow(color: Color(0x40000000), blurRadius: 10, spreadRadius: -3, offset: Offset(0, 5))] : null,
           ),
-          child: ClipPath(clipper: ShapeBorderClipper(shape: shape), child: child),
+          child: ClipPath(clipper: ShapeBorderClipper(shape: shape), clipBehavior: Prefs.i.lite ? Clip.hardEdge : Clip.antiAlias, child: child),
         );
       },
     );

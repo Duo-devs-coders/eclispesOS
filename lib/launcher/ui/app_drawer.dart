@@ -59,6 +59,13 @@ class _AppDrawerState extends State<AppDrawer> {
     return RegExp(r'[A-Z]').hasMatch(c) ? c : '#';
   }
 
+  // memoised grouping: recomputed only when the app list or the search text changes
+  List<LauncherApp>? _mApps;
+  String? _mQ;
+  List<LauncherApp> _mFiltered = const <LauncherApp>[];
+  Map<String, List<LauncherApp>> _mSections = const <String, List<LauncherApp>>{};
+  List<LauncherApp> _mSuggested = const <LauncherApp>[];
+
   Map<String, List<LauncherApp>> _sections(List<LauncherApp> apps) {
     final m = <String, List<LauncherApp>>{};
     for (final a in apps) {
@@ -108,11 +115,7 @@ class _AppDrawerState extends State<AppDrawer> {
 
   Widget _sheet(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return LiquidGlass(
-      radius: 38,
-      level: GlassLevel.sheet,
-      tint: Colors.black.withAlpha(60),
-      child: Material(
+    final content = Material(
         type: MaterialType.transparency,
         child: Column(children: <Widget>[
           GestureDetector(
@@ -153,26 +156,38 @@ class _AppDrawerState extends State<AppDrawer> {
           ),
           Expanded(child: _body(bottom)),
         ]),
-      ),
+      );
+    return RepaintBoundary(
+      child: Prefs.i.lite
+          ? DecoratedBox(
+              decoration: const BoxDecoration(color: Color(0xF2141416), borderRadius: BorderRadius.vertical(top: Radius.circular(38))),
+              child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(38)), child: content),
+            )
+          : LiquidGlass(radius: 38, level: GlassLevel.sheet, tint: Colors.black.withAlpha(60), child: content),
     );
   }
 
   Widget _body(double bottom) {
     final q = _query.text.trim().toLowerCase();
-    final filtered = q.isEmpty ? widget.apps : widget.apps.where((a) => a.name.toLowerCase().contains(q)).toList();
+    if (!identical(_mApps, widget.apps) || _mQ != q) {
+      _mApps = widget.apps;
+      _mQ = q;
+      _mFiltered = q.isEmpty ? widget.apps : widget.apps.where((a) => a.name.toLowerCase().contains(q)).toList();
+      _mSections = q.isNotEmpty ? <String, List<LauncherApp>>{} : _sections(_mFiltered);
+      final usage = Prefs.i.usage;
+      _mSuggested = q.isNotEmpty
+          ? <LauncherApp>[]
+          : (widget.apps.where((a) => (usage[a.packageName] ?? 0) > 0).toList()..sort((a, b) => (usage[b.packageName] ?? 0).compareTo(usage[a.packageName] ?? 0)))
+              .take(4)
+              .toList();
+    }
+    final filtered = _mFiltered;
     if (filtered.isEmpty) {
       return Center(child: Text('No apps match “${_query.text}”', style: const TextStyle(color: Colors.white60)));
     }
     final searching = q.isNotEmpty;
-    final sections = searching ? <String, List<LauncherApp>>{} : _sections(filtered);
-
-    // suggested = most used
-    final usage = Prefs.i.usage;
-    final suggested = searching
-        ? <LauncherApp>[]
-        : (widget.apps.where((a) => (usage[a.packageName] ?? 0) > 0).toList()..sort((a, b) => (usage[b.packageName] ?? 0).compareTo(usage[a.packageName] ?? 0)))
-            .take(4)
-            .toList();
+    final sections = _mSections;
+    final suggested = _mSuggested;
     final suggestedH = suggested.isEmpty ? 0.0 : _headerH + _rowH;
 
     final slivers = <Widget>[];
@@ -207,6 +222,7 @@ class _AppDrawerState extends State<AppDrawer> {
           child: CustomScrollView(
             controller: _scroll,
             physics: const ClampingScrollPhysics(),
+            cacheExtent: 400,
             slivers: slivers,
           ),
         ),
@@ -299,7 +315,7 @@ class _DrawerTileState extends State<_DrawerTile> {
         duration: const Duration(milliseconds: 130),
         curve: Curves.easeOut,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
-          AppIcon(app: widget.app, size: 58),
+          AppIcon(app: widget.app, size: 58, shadow: false),
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),

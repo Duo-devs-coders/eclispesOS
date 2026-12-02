@@ -94,7 +94,7 @@ class GlassGovernor {
 
   static void _onTimings(List<ui.FrameTiming> timings) {
     final p = Prefs.i;
-    if (!p.glassAdaptive || p.effectiveTier == GlassTier.light) {
+    if (!p.glassAdaptive || p.autoLite) {
       _janky = 0;
       _total = 0;
       return;
@@ -107,7 +107,10 @@ class GlassGovernor {
       final ratio = _janky / _total;
       _janky = 0;
       _total = 0;
-      if (ratio > .35) {
+      if (ratio > .35 && p.effectiveTier == GlassTier.light) {
+        p.autoLite = true;
+        notice.value = 'Lite mode turned on to keep things smooth';
+      } else if (ratio > .35) {
         final next = p.effectiveTier == GlassTier.ultra ? GlassTier.medium : GlassTier.light;
         p.capTier(next);
         notice.value = 'Glass quality lowered to ${next.name} to keep things smooth';

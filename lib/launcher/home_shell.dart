@@ -845,8 +845,18 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     );
   }
 
+  // The built overlay is cached between frames so animating it never rebuilds its contents.
+  final Map<AnimationController, Widget> _gateCache = <AnimationController, Widget>{};
+
   Widget _gated(AnimationController c, Widget Function() build) {
-    return AnimatedBuilder(animation: c, builder: (context, _) => c.value > .002 ? build() : const SizedBox.shrink());
+    return AnimatedBuilder(
+      animation: c,
+      builder: (context, _) {
+        if (c.value > .002) return _gateCache[c] ??= build();
+        _gateCache.remove(c);
+        return const SizedBox.shrink();
+      },
+    );
   }
 
   @override
@@ -855,6 +865,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
     final pad = MediaQuery.paddingOf(context);
     final g = _Geo(size, pad);
     _geo = g;
+    _gateCache.clear();
     final pages = _pages;
     final visible = _visible;
 
@@ -910,7 +921,7 @@ class _HomeShellState extends State<HomeShell> with TickerProviderStateMixin {
             builder: (context, child) {
               final m = math.max(math.max(_drawer.value, _search.value), math.max(_cc.value, _nc.value)).clamp(0.0, 1.0).toDouble();
               Widget w = Transform.scale(scale: 1 - .07 * m, child: Opacity(opacity: 1 - .35 * m, child: child));
-              if (Prefs.i.depthBlur && m > .02) {
+              if (Prefs.i.depthBlur && !Prefs.i.lite && m > .02) {
                 w = ImageFiltered(imageFilter: ui.ImageFilter.blur(sigmaX: 14 * m, sigmaY: 14 * m, tileMode: TileMode.decal), child: w);
               }
               return w;

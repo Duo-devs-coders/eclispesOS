@@ -110,9 +110,15 @@ class Prefs extends ChangeNotifier {
   /// Set by the performance governor when frames are janky (not persisted).
   GlassTier? tierCap;
   bool get perfMode => _b('perfMode', false);
+  /// Set automatically when even the lightest glass is janky (low-end phones).
+  bool get autoLite => _b('autoLite', false);
+  set autoLite(bool v) => _put('autoLite', v);
+  bool get lite => perfMode || autoLite;
+  bool get onboarded => _b('onboarded', false);
+  set onboarded(bool v) => _put('onboarded', v);
   set perfMode(bool v) => _put('perfMode', v);
   GlassTier get effectiveTier {
-    if (perfMode) return GlassTier.light;
+    if (lite) return GlassTier.light;
     final cap = tierCap;
     if (cap != null && cap.index < glassTier.index) return cap;
     return glassTier;
