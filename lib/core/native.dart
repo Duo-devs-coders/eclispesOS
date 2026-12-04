@@ -150,9 +150,11 @@ class Native {
     }
   }
 
+  static Stream<String>? _lifeShared;
   static Stream<String> get lifecycle {
     try {
-      return _lifecycle.receiveBroadcastStream().map((e) => e.toString()).handleError((_) {});
+      // one shared platform subscription: the native side only supports a single listener
+      return _lifeShared ??= _lifecycle.receiveBroadcastStream().map((e) => e.toString()).handleError((_) {}).asBroadcastStream();
     } catch (_) {
       return const Stream<String>.empty();
     }

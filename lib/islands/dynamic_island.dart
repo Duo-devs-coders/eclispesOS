@@ -124,8 +124,8 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
         _cScale = kc;
         break;
       case _M.compact:
-        w = 196 * s * kc;
-        h = 37 * s * kc;
+        w = 160 * s * kc;
+        h = 40 * s * kc;
         r = h / 2;
         _cScale = kc;
         break;
@@ -319,7 +319,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     final top = 6.0 + p.islandOffsetY;
     final island = Rect.fromLTWH(left, top, w, h);
 
-    final r2 = 17.0 * s;
+    final r2 = 20.0 * s * Prefs.i.islandClosedScale; // the bubble is exactly as tall as the pill
     final capR = h / 2;
     final capC = Offset(island.right - capR, island.center.dy);
     final g = _gap.value;
@@ -345,6 +345,12 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     return Transform.translate(
       offset: Offset(_dx.value, _dy.value),
       child: Stack(fit: StackFit.expand, children: <Widget>[
+      if (hasBubble && _mode == _M.compact)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(painter: _BracketPainter(left: math.min(mainRect.left, bubRect.left), right: math.max(mainRect.right, bubRect.right), cy: island.center.dy, h: island.height, opacity: g.clamp(0.0, 1.0).toDouble())),
+          ),
+        ),
       Positioned.fill(
         child: IgnorePointer(
           child: CustomPaint(
@@ -442,7 +448,7 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
                   if (swapping && _swapOld != null)
                     Opacity(
                       opacity: k.clamp(0.0, 1.0).toDouble(),
-                      child: OverflowBox(alignment: Alignment.center, minWidth: 0, minHeight: 0, maxWidth: 196 * s, maxHeight: 37 * s, child: SizedBox(width: 196 * s, height: 37 * s, child: ActivityCompact(activity: _swapOld!))),
+                      child: OverflowBox(alignment: Alignment.center, minWidth: 0, minHeight: 0, maxWidth: 160 * s, maxHeight: 40 * s, child: SizedBox(width: 160 * s, height: 40 * s, child: ActivityCompact(activity: _swapOld!))),
                     ),
                   Opacity(
                     opacity: swapping ? (1 - k).clamp(0.0, 1.0).toDouble() : 1,
@@ -485,6 +491,38 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
 }
 
 double ui_lerp(double a, double b, double t) => a + (b - a) * t;
+
+/// The thin "( )" arcs around the pill and its bubble, as in the reference.
+class _BracketPainter extends CustomPainter {
+  _BracketPainter({required this.left, required this.right, required this.cy, required this.h, required this.opacity});
+  final double left;
+  final double right;
+  final double cy;
+  final double h;
+  final double opacity;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.2
+      ..color = Colors.black.withAlpha((235 * opacity).round());
+    final hh = h * .62;
+    const out = 9.0;
+    final l = Path()
+      ..moveTo(left - 4, cy - hh)
+      ..quadraticBezierTo(left - out - 4, cy, left - 4, cy + hh);
+    final r = Path()
+      ..moveTo(right + 4, cy - hh)
+      ..quadraticBezierTo(right + out + 4, cy, right + 4, cy + hh);
+    canvas.drawPath(l, p);
+    canvas.drawPath(r, p);
+  }
+
+  @override
+  bool shouldRepaint(_BracketPainter o) => o.left != left || o.right != right || o.cy != cy || o.h != h || o.opacity != opacity;
+}
 
 class _IslandPainter extends CustomPainter {
   _IslandPainter({

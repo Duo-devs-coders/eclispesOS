@@ -57,10 +57,22 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private val ringerReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            if (intent?.action == android.media.AudioManager.RINGER_MODE_CHANGED_ACTION) {
+                lifecycleSink?.success("ringer:" + intent.getIntExtra(android.media.AudioManager.EXTRA_RINGER_MODE, 2))
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         try {
             registerReceiver(screenOffReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF))
+        } catch (_: Exception) {
+        }
+        try {
+            registerReceiver(ringerReceiver, android.content.IntentFilter(android.media.AudioManager.RINGER_MODE_CHANGED_ACTION))
         } catch (_: Exception) {
         }
     }
@@ -70,6 +82,10 @@ class MainActivity : FlutterActivity() {
         widgets?.startListening()
     }
 
+        try {
+            unregisterReceiver(ringerReceiver)
+        } catch (_: Exception) {
+        }
     override fun onStop() {
         widgets?.stopListening()
         super.onStop()

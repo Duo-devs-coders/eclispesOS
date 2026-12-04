@@ -110,7 +110,6 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                   SettingsSlider(title: 'Clock size', value: p.lockClockSize, min: .4, max: 1.4, display: '${(p.lockClockSize * 100).round()}%', onChanged: (v) => p.lockClockSize = v),
                   SettingsSlider(title: 'Date size', value: p.lockDateSize, min: 11, max: 34, display: '${p.lockDateSize.round()}', onChanged: (v) => p.lockDateSize = v),
                   SettingsSlider(title: 'Notification size', value: p.lockNotifScale, min: .5, max: 1.1, display: '${(p.lockNotifScale * 100).round()}%', onChanged: (v) => p.lockNotifScale = v),
-                  SettingsSlider(title: 'Fingerprint & shortcuts', value: p.lockUiScale, min: .5, max: 1.2, display: '${(p.lockUiScale * 100).round()}%', onChanged: (v) => p.lockUiScale = v),
                   SettingsChoice<String>(
                     title: 'Font',
                     value: p.lockFont,
@@ -374,7 +373,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   // ── lock content ──
   Widget _content(Size size, EdgeInsets pad, Prefs p) {
     final cardTop = size.height * .6;
-    final us = p.lockUiScale;
+    const us = .8; // bottom controls are fixed, like the reference
     final fpBottom = pad.bottom + (p.lockShortcuts ? 130 : 50) + (_hasPass && !widget.preview ? 26 : 0);
     final fpTop = size.height - fpBottom - 96 * us;
     final nh = 112 * p.lockNotifScale;
@@ -382,7 +381,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     final nAuto = math.max(pad.top + 40, math.min(math.max(cardTop, wBottom), fpTop - nh - 10));
     final nTop = p.lockNotifY >= 0 ? (size.height * p.lockNotifY).clamp(pad.top + 40, size.height - nh - 20).toDouble() : nAuto;
     final wTop = _widgetTop(size, pad, p);
-    _fpOrigin = Offset(.5, (size.height - pad.bottom - (p.lockShortcuts ? 130 : 50) - (_hasPass && !widget.preview ? 26 : 0) - 48 * p.lockUiScale) / size.height);
+    _fpOrigin = Offset(.5, (size.height - pad.bottom - (p.lockShortcuts ? 130 : 50) - (_hasPass && !widget.preview ? 26 : 0) - 48 * us) / size.height);
     return Stack(fit: StackFit.expand, children: <Widget>[
       const WallpaperLayer(),
       Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Colors.black.withAlpha(30), Colors.transparent, Colors.black.withAlpha(110)]))))
@@ -406,14 +405,17 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
         ),
       if (p.lockNotifs)
         Positioned(
-          left: 14,
-          right: 14,
+          left: (size.width - (size.width - 28) * p.lockNotifW) / 2,
+          width: (size.width - 28) * p.lockNotifW,
           top: nTop,
           height: nh,
           child: _Movable(
             editing: _edit,
             onMove: (d, _) => p.lockNotifY = ((nTop + d.dy) / size.height).clamp(.05, .9).toDouble(),
-            onResize: (d) => p.lockNotifScale = (p.lockNotifScale + (d.dx + d.dy) / 420).clamp(.5, 1.4).toDouble(),
+            onResize: (d) {
+              p.lockNotifW = (p.lockNotifW + d.dx * 2 / size.width).clamp(.5, 1.0).toDouble();
+              p.lockNotifScale = (p.lockNotifScale + d.dy / 140).clamp(.5, 1.6).toDouble();
+            },
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: _edit || widget.preview ? null : () => setState(() => _notifPage = true),
@@ -425,7 +427,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                         setState(() => _notifPage = true);
                       }
                     },
-              child: FittedBox(fit: BoxFit.contain, alignment: Alignment.topCenter, child: SizedBox(width: size.width - 28, height: 112, child: _NotifStack(apps: widget.apps))),
+              child: FittedBox(fit: BoxFit.fill, child: SizedBox(width: size.width - 28, height: 112, child: _NotifStack(apps: widget.apps))),
             ),
           ),
         ),
@@ -472,7 +474,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
             ),
           ),
         ),
-      if (p.lockShortcuts) Positioned(left: 22, right: 22, bottom: pad.bottom + 28, child: Transform.scale(scale: p.lockUiScale, alignment: Alignment.bottomCenter, child: _shortcuts())),
+      if (p.lockShortcuts) Positioned(left: 22, right: 22, bottom: pad.bottom + 28, child: Transform.scale(scale: us, alignment: Alignment.bottomCenter, child: _shortcuts())),
       if (_notifPage && !widget.preview) Positioned.fill(child: _NotifPage(apps: widget.apps, onClose: () => setState(() => _notifPage = false))),
       if (_keypad && !widget.preview)
         Positioned.fill(
@@ -727,7 +729,12 @@ class _TimeBlockState extends State<_TimeBlock> {
             right: 0,
             child: Align(
               alignment: Alignment(p.lockClockX, 0),
-              child: _Movable(editing: widget.editing, onMove: moveClock, onResize: (d) => p.lockClockSize = (p.lockClockSize + (d.dx + d.dy) / 420).clamp(.4, 1.6).toDouble(), child: clock),
+              child: _Movable(editing: widget.editing, onMove: moveClock, onResize: (d) {
+                  p.lockClockW = (p.lockClockW + d.dx / 260).clamp(.5, 1.6).toDouble();
+                  p.lockClockSize = (p.lockClockSize + d.dy / 380).clamp(.4, 1.6).toDouble();
+                },
+                child: Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(p.lockClockW, 1, 1), child: clock),
+              ),
             ),
           ),
         ]);

@@ -158,7 +158,6 @@ class _LockSettingsPageState extends State<LockSettingsPage> {
                 ],
               ]),
             SettingsGroup(title: 'Sizes & behaviour', children: <Widget>[
-              SettingsSlider(title: 'Fingerprint & shortcuts size', value: p.lockUiScale, min: .5, max: 1.2, display: '${(p.lockUiScale * 100).round()}%', onChanged: (v) => p.lockUiScale = v),
               SettingsSlider(title: 'Notification size', value: p.lockNotifScale, min: .5, max: 1.1, display: '${(p.lockNotifScale * 100).round()}%', onChanged: (v) => p.lockNotifScale = v),
               SettingsSwitch(title: 'Lock when screen turns off', subtitle: 'Show this lock screen every time you wake the phone', value: p.lockOnScreenOff, onChanged: (v) => p.lockOnScreenOff = v),
             ]),

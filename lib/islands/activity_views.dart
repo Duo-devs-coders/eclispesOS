@@ -14,6 +14,19 @@ class ActivityCompact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (activity.id.startsWith('sys_')) {
+      // system event (ringer mode etc): icon left, short label right
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(children: <Widget>[
+            ActivityBadge(activity: activity, size: 22),
+            const Spacer(),
+            Text(activity.title, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
+          ]),
+        ),
+      );
+    }
     Widget trailing;
     switch (activity.kind) {
       case ActivityKind.media:

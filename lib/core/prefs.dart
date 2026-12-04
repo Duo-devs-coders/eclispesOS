@@ -352,6 +352,10 @@ class Prefs extends ChangeNotifier {
   set lockDateColor(int v) => _put('lockDateColor', v);
   String get lockFont => _s('lockFont') ?? 'sans-serif';
   set lockFont(String v) => _put('lockFont', v);
+  double get lockClockW => _d('lockClockW', 1.0);
+  set lockClockW(double v) => _put('lockClockW', v);
+  double get lockNotifW => _d('lockNotifW', 1.0);
+  set lockNotifW(double v) => _put('lockNotifW', v);
   int get lockHoldMs => _n('lockHoldMs', 600);
   set lockHoldMs(int v) => _put('lockHoldMs', v);
   double get lockUiScale => _d('lockUiScale', .8);

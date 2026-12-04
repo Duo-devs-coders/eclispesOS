@@ -58,7 +58,15 @@ class IslandController extends ChangeNotifier {
   StreamSubscription<BatteryInfo>? _chargeSub;
   bool started = false;
 
+  StreamSubscription<String>? _sysSub;
+
   void start() {
+    _sysSub ??= Native.lifecycle.listen((e) {
+      if (e.startsWith('ringer:')) {
+        final m = int.tryParse(e.substring(7));
+        if (m != null) showRinger(m);
+      }
+    });
     if (started) return;
     started = true;
     hub.addListener(_onHub);
@@ -94,6 +102,32 @@ class IslandController extends ChangeNotifier {
   void showBrightness() => _showCard('ctl_bright', 'Brightness', Icons.wb_sunny_rounded, const Color(0xFFFFD60A));
   void showVolume() => _showCard('ctl_vol', 'Volume', Icons.volume_up_rounded, const Color(0xFF0A84FF));
   void showTorch() => _showCard('ctl_torch', 'Flashlight', Icons.flashlight_on_rounded, const Color(0xFFFFD60A));
+
+  /// Short-lived system events (ringer mode, etc). They are not notifications: they show for a moment
+  /// and the island goes back to whatever it was showing.
+  void flash(String id, String title, IconData glyph, Color accent, {int ms = 2400}) {
+    Haptic.light();
+    _add(
+      _Entry(
+        IslandActivity(id: id, kind: ActivityKind.control, title: title, subtitle: '', accent: accent, glyph: glyph),
+        priority: 12,
+        lifetime: Duration(milliseconds: ms),
+      ),
+      announce: true,
+    );
+    _pinnedId = id;
+    notifyListeners();
+  }
+
+  void showRinger(int mode) {
+    if (mode == 0) {
+      flash('sys_ringer', 'Silent', Icons.notifications_off_rounded, const Color(0xFFFF453A));
+    } else if (mode == 1) {
+      flash('sys_ringer', 'Vibrate', Icons.vibration_rounded, const Color(0xFFFFD60A));
+    } else {
+      flash('sys_ringer', 'Ring', Icons.notifications_active_rounded, const Color(0xFF30D158));
+    }
+  }
 
   void _showCard(String id, String title, IconData glyph, Color accent) {
     for (final k in const <String>['ctl', 'ctl_bright', 'ctl_vol', 'ctl_torch']) {
