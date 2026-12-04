@@ -297,19 +297,99 @@ class _BootSplashState extends State<_BootSplash>
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: const Color(0xFF020204),
-        body: Center(
-          child: AnimatedBuilder(
-            animation: controller,
-            builder: (_, __) => CustomPaint(
-              size: const Size(250, 250),
-              painter: _BootPainter(
-                style: widget.style,
-                t: controller.value,
+        body: Stack(fit: StackFit.expand, children: <Widget>[
+          Center(
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: controller,
+                builder: (_, __) => CustomPaint(
+                  size: const Size(250, 250),
+                  painter: _BootPainter(style: widget.style, t: controller.value),
+                ),
               ),
             ),
           ),
-        ),
+          // eclipse mark + wordmark
+          Center(
+            child: RepaintBoundary(
+              child: AnimatedBuilder(
+                animation: controller,
+                builder: (_, __) => CustomPaint(size: const Size(190, 190), painter: _BootLogoPainter(controller.value)),
+              ),
+            ),
+          ),
+          Align(
+            alignment: const Alignment(0, .52),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 1100),
+              curve: Curves.easeOutCubic,
+              builder: (context, v, _) => Opacity(
+                opacity: v,
+                child: Transform.translate(
+                  offset: Offset(0, (1 - v) * 14),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                    const Text('E X C L I P S E', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w300, letterSpacing: 6, decoration: TextDecoration.none)),
+                    const SizedBox(height: 6),
+                    Text('O S', style: TextStyle(color: Colors.white.withAlpha(130), fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 8, decoration: TextDecoration.none)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          Align(
+            alignment: const Alignment(0, .86),
+            child: AnimatedBuilder(
+              animation: controller,
+              builder: (_, __) => Container(
+                width: 120,
+                height: 3,
+                decoration: BoxDecoration(color: Colors.white.withAlpha(26), borderRadius: BorderRadius.circular(2)),
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(widthFactor: .25 + .75 * Curves.easeInOut.transform(controller.value), child: Container(decoration: BoxDecoration(color: Colors.white.withAlpha(210), borderRadius: BorderRadius.circular(2)))),
+              ),
+            ),
+          ),
+        ]),
       );
+}
+
+/// Total-eclipse logo: a black disc with a glowing corona that breathes, and one bright diamond-ring point orbiting it.
+class _BootLogoPainter extends CustomPainter {
+  _BootLogoPainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final c = s.center(Offset.zero);
+    final r = s.width * .24;
+    final pulse = .5 + .5 * math.sin(t * math.pi * 2);
+    // corona
+    canvas.drawCircle(
+      c,
+      r * (2.1 + .18 * pulse),
+      Paint()..shader = RadialGradient(colors: <Color>[Colors.transparent, const Color(0xFFBFD7FF).withAlpha((90 + 60 * pulse).round()), const Color(0xFF5B7CFF).withAlpha(34), Colors.transparent], stops: const <double>[.42, .5, .72, 1]).createShader(Rect.fromCircle(center: c, radius: r * 2.3)),
+    );
+    // rays
+    final ray = Paint()..strokeCap = StrokeCap.round..strokeWidth = 1.3;
+    for (var i = 0; i < 48; i++) {
+      final a = i / 48 * math.pi * 2;
+      final len = r * (.18 + .42 * (.5 + .5 * math.sin(i * 2.7 + t * math.pi * 4)));
+      ray.color = Colors.white.withAlpha((50 + 70 * pulse).round());
+      canvas.drawLine(c + Offset(math.cos(a), math.sin(a)) * (r * 1.06), c + Offset(math.cos(a), math.sin(a)) * (r * 1.06 + len), ray);
+    }
+    // rim light + disc
+    canvas.drawCircle(c, r * 1.04, Paint()..style = PaintingStyle.stroke..strokeWidth = 2.4..color = Colors.white.withAlpha(235));
+    canvas.drawCircle(c, r, Paint()..color = const Color(0xFF020204));
+    // diamond-ring point travelling along the rim
+    final a = t * math.pi * 2 - math.pi / 2;
+    final p = c + Offset(math.cos(a), math.sin(a)) * (r * 1.04);
+    canvas.drawCircle(p, 11, Paint()..shader = RadialGradient(colors: <Color>[Colors.white, Colors.white.withAlpha(0)]).createShader(Rect.fromCircle(center: p, radius: 11)));
+    canvas.drawCircle(p, 2.6, Paint()..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_BootLogoPainter o) => o.t != t;
 }
 
 class _BootPainter extends CustomPainter {

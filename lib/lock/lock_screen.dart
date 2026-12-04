@@ -183,6 +183,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   double _drag = 0;
   bool _hasPass = false;
   bool _keypad = false;
+  bool _notifPage = false;
   bool _scanning = false;
   bool _fired = false;
   ScanEffect _fx = ScanEffect.flames;
@@ -228,35 +229,51 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     _busy = false;
   }
 
+  // The scan runs while the finger is held. Holding for the full time unlocks; letting go early fades it out.
   void _onScan() {
-    if (_scanning && !_fired && _scan.value >= .62) {
+    if (_scanning && !_fired && _scan.value >= .999) {
       _fired = true;
       _origin = _fpOrigin;
-      if (widget.preview) {
-        play(Prefs.i.lockAnim);
-      } else if (_hasPass) {
-        // fingerprint is a mock: still unlocks
-        play(Prefs.i.lockAnim);
-      } else {
-        play(Prefs.i.lockAnim);
-      }
+      Haptic.medium();
+      play(Prefs.i.lockAnim).whenComplete(() {
+        if (!mounted) return;
+        _scan.value = 0;
+        _scanning = false;
+      });
     }
   }
 
-  Future<void> _fingerprint() => scanWith(null);
+  void _holdStart() {
+    if (_busy || _edit || _scanning && _fired) return;
+    _scan.stop();
+    _scanning = true;
+    _fired = false;
+    setState(() => _fx = Prefs.i.lockScan);
+    Haptic.tap();
+    final ms = Prefs.i.lockHoldMs;
+    _scan.duration = Duration(milliseconds: math.max(1, ms));
+    _scan.forward();
+  }
 
+  void _holdEnd() {
+    if (_fired || !_scanning) return;
+    final v = _scan.value;
+    _scan.animateBack(0, duration: Duration(milliseconds: (140 + 380 * v).round()), curve: Curves.easeOut).whenComplete(() {
+      if (!mounted || _fired) return;
+      _scan.value = 0;
+      _scanning = false;
+    });
+  }
+
+  /// Plays the whole scan by itself (settings preview).
   Future<void> scanWith(ScanEffect? e) async {
     if (_busy || _scanning || _edit) return;
     _scanning = true;
     _fired = false;
     setState(() => _fx = e ?? Prefs.i.lockScan);
     Haptic.tap();
-    final m = Prefs.i.motionScale.clamp(.4, 1.3).toDouble();
-    _scan.duration = Duration(milliseconds: (1150 * m).round());
+    _scan.duration = Duration(milliseconds: math.max(700, Prefs.i.lockHoldMs));
     await _scan.forward(from: 0);
-    if (!mounted) return;
-    _scan.value = 0;
-    _scanning = false;
   }
 
   @override
@@ -383,6 +400,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
               p.lockWidgetsAuto = false;
               p.lockWidgetsY = ((wTop + d.dy) / size.height).clamp(.05, .85).toDouble();
             },
+            onResize: (d) => p.lockWidgetsH = (p.lockWidgetsH + d.dy).clamp(60.0, 200.0).toDouble(),
             child: _widgetRow(p),
           ),
         ),
@@ -395,7 +413,20 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
           child: _Movable(
             editing: _edit,
             onMove: (d, _) => p.lockNotifY = ((nTop + d.dy) / size.height).clamp(.05, .9).toDouble(),
-            child: FittedBox(fit: BoxFit.contain, alignment: Alignment.topCenter, child: SizedBox(width: size.width - 28, height: 112, child: _NotifStack(apps: widget.apps))),
+            onResize: (d) => p.lockNotifScale = (p.lockNotifScale + (d.dx + d.dy) / 420).clamp(.5, 1.4).toDouble(),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _edit || widget.preview ? null : () => setState(() => _notifPage = true),
+              onVerticalDragEnd: _edit || widget.preview
+                  ? null
+                  : (d) {
+                      if ((d.primaryVelocity ?? 0) > 120) {
+                        Haptic.light();
+                        setState(() => _notifPage = true);
+                      }
+                    },
+              child: FittedBox(fit: BoxFit.contain, alignment: Alignment.topCenter, child: SizedBox(width: size.width - 28, height: 112, child: _NotifStack(apps: widget.apps))),
+            ),
           ),
         ),
       if (_edit) _editBar(pad),
@@ -405,8 +436,11 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
           right: 0,
           bottom: fpBottom,
           child: Center(
-            child: GestureDetector(
-              onTap: _fingerprint,
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (_) => _holdStart(),
+              onPointerUp: (_) => _holdEnd(),
+              onPointerCancel: (_) => _holdEnd(),
               child: AnimatedBuilder(
                 animation: _scan,
                 builder: (context, _) {
@@ -418,7 +452,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                     child: Stack(alignment: Alignment.center, clipBehavior: Clip.none, children: <Widget>[
 
                       if (v > 0) Positioned(left: -120 * us, top: -120 * us, width: 336 * us, height: 336 * us, child: IgnorePointer(child: CustomPaint(painter: ScanEffectPainter(_fx, v)))),
-                      Transform.scale(scale: 1 + .08 * math.sin(v * math.pi), child: Icon(Icons.fingerprint_rounded, size: 70 * us, color: Color.lerp(Colors.white, col, math.sin(v * math.pi).clamp(0.0, 1.0).toDouble()))),
+                      Transform.scale(scale: 1 + .1 * Curves.easeOut.transform(v), child: Icon(Icons.fingerprint_rounded, size: 70 * us, color: Color.lerp(Colors.white, col, Curves.easeOut.transform(v)))),
                     ]),
                   );
                 },
@@ -439,6 +473,7 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
           ),
         ),
       if (p.lockShortcuts) Positioned(left: 22, right: 22, bottom: pad.bottom + 28, child: Transform.scale(scale: p.lockUiScale, alignment: Alignment.bottomCenter, child: _shortcuts())),
+      if (_notifPage && !widget.preview) Positioned.fill(child: _NotifPage(apps: widget.apps, onClose: () => setState(() => _notifPage = false))),
       if (_keypad && !widget.preview)
         Positioned.fill(
           child: Stack(fit: StackFit.expand, children: <Widget>[
@@ -464,7 +499,6 @@ class LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
             ),
           ]),
         ),
-      Positioned(bottom: pad.bottom + 10, left: size.width * .3, right: size.width * .3, child: Container(height: 5, decoration: BoxDecoration(color: Colors.white.withAlpha(150), borderRadius: BorderRadius.circular(3)))),
     ]);
   }
 
@@ -562,23 +596,48 @@ class _TimeBlock extends StatefulWidget {
 
 /// While editing, wraps an item in a dashed-look frame that follows the finger.
 class _Movable extends StatelessWidget {
-  const _Movable({required this.editing, required this.onMove, required this.child});
+  const _Movable({required this.editing, required this.onMove, required this.child, this.onResize});
   final bool editing;
   final void Function(Offset delta, double width) onMove;
+  /// Called with the drag delta of the corner handle (right/down = bigger).
+  final void Function(Offset delta)? onResize;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     if (!editing) return child;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onPanStart: (_) => Haptic.light(),
-      onPanUpdate: (d) => onMove(d.delta, context.size?.width ?? 0.0),
-      child: Container(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Colors.white.withAlpha(14), border: Border.all(color: Colors.white.withAlpha(150), width: 1.4)),
-        child: child,
+    return Stack(clipBehavior: Clip.none, children: <Widget>[
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanStart: (_) => Haptic.light(),
+        onPanUpdate: (d) => onMove(d.delta, context.size?.width ?? 0.0),
+        child: Container(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: Colors.white.withAlpha(14), border: Border.all(color: Colors.white.withAlpha(150), width: 1.4)),
+          child: child,
+        ),
       ),
-    );
+      if (onResize != null)
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanStart: (_) => Haptic.light(),
+            onPanUpdate: (d) => onResize!(d.delta),
+            child: Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x66000000), blurRadius: 6)]),
+                child: const Icon(Icons.open_in_full_rounded, size: 13, color: Colors.black87),
+              ),
+            ),
+          ),
+        ),
+    ]);
   }
 }
 
@@ -656,12 +715,21 @@ class _TimeBlockState extends State<_TimeBlock> {
                   child: _Movable(
                     editing: widget.editing,
                     onMove: moveDate,
+                    onResize: (d) => p.lockDateSize = (p.lockDateSize + (d.dx + d.dy) / 14).clamp(12.0, 40.0).toDouble(),
                     child: Text(date, style: TextStyle(color: Color(p.lockDateColor), fontSize: p.lockDateSize, fontWeight: FontWeight.w700, fontFamily: ff, decoration: TextDecoration.none, shadows: const <Shadow>[Shadow(blurRadius: 10, color: Color(0x66000000))])),
                   ),
                 ),
               ),
             ),
-          Positioned(top: top, left: 0, right: 0, child: Align(alignment: Alignment(p.lockClockX, 0), child: _Movable(editing: widget.editing, onMove: moveClock, child: clock))),
+          Positioned(
+            top: top,
+            left: 0,
+            right: 0,
+            child: Align(
+              alignment: Alignment(p.lockClockX, 0),
+              child: _Movable(editing: widget.editing, onMove: moveClock, onResize: (d) => p.lockClockSize = (p.lockClockSize + (d.dx + d.dy) / 420).clamp(.4, 1.6).toDouble(), child: clock),
+            ),
+          ),
         ]);
       },
     );
@@ -874,6 +942,136 @@ class _NotifStack extends StatelessWidget {
           ]),
         );
       },
+    );
+  }
+}
+
+/// Full-height notification list: the lock screen blurs behind it. Swipe it up (or tap outside) to close.
+class _NotifPage extends StatefulWidget {
+  const _NotifPage({required this.apps, required this.onClose});
+  final List<LauncherApp> apps;
+  final VoidCallback onClose;
+  @override
+  State<_NotifPage> createState() => _NotifPageState();
+}
+
+class _NotifPageState extends State<_NotifPage> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController(vsync: this, duration: const Duration(milliseconds: 380))..forward();
+  double _pull = 0;
+  bool _closing = false;
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  Future<void> _close() async {
+    if (_closing) return;
+    _closing = true;
+    await _a.reverse();
+    if (mounted) widget.onClose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final lite = Prefs.i.lite;
+    return AnimatedBuilder(
+      animation: _a,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_a.value);
+        return Stack(fit: StackFit.expand, children: <Widget>[
+          GestureDetector(
+            onTap: _close,
+            child: lite
+                ? ColoredBox(color: Colors.black.withAlpha((200 * t).round()))
+                : ClipRect(child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 30 * t + .01, sigmaY: 30 * t + .01), child: ColoredBox(color: Colors.black.withAlpha((120 * t).round())))),
+          ),
+          Opacity(opacity: t, child: Transform.translate(offset: Offset(0, (1 - t) * 60), child: child)),
+        ]);
+      },
+      child: ListenableBuilder(
+        listenable: NotificationHub.i,
+        builder: (context, _) {
+          final items = NotificationHub.i.items.where((n) => !n.ongoing).toList().reversed.toList();
+          return Padding(
+            padding: EdgeInsets.fromLTRB(14, top + 18, 14, bottom + 14),
+            child: Column(children: <Widget>[
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragEnd: (d) {
+                  if ((d.primaryVelocity ?? 0) < -150) _close();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 4, 12),
+                  child: Row(children: <Widget>[
+                    const Text('Notifications', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w800, decoration: TextDecoration.none)),
+                    const Spacer(),
+                    if (items.isNotEmpty)
+                      GestureDetector(
+                        onTap: () {
+                          Haptic.tap();
+                          NotificationHub.i.clear();
+                        },
+                        child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Colors.white.withAlpha(36), shape: BoxShape.circle), child: const Icon(Icons.close_rounded, color: Colors.white, size: 20)),
+                      ),
+                  ]),
+                ),
+              ),
+              Expanded(
+                child: items.isEmpty
+                    ? const Center(child: Text('No notifications', style: TextStyle(color: Colors.white70, fontSize: 16, decoration: TextDecoration.none)))
+                    : NotificationListener<OverscrollNotification>(
+                        onNotification: (n) {
+                          if (n.overscroll > 0 && n.dragDetails != null) {
+                            _pull += n.overscroll;
+                            if (_pull > 70) _close();
+                          }
+                          return false;
+                        },
+                        child: ListView.separated(
+                          physics: const ClampingScrollPhysics(),
+                          padding: EdgeInsets.zero,
+                          itemCount: items.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 10),
+                          itemBuilder: (context, i) {
+                            final n = items[i];
+                            final app = NotificationHub.i.appFor(n.packageName);
+                            return GestureDetector(
+                              onTap: () {
+                                Haptic.tap();
+                                NotificationHub.i.open(n);
+                              },
+                              child: LiquidGlass(
+                                radius: 26,
+                                level: GlassLevel.card,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+                                    AppIcon(app: app, size: 44, shadow: false),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+                                        Text(n.title.isEmpty ? n.appName : n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w800, decoration: TextDecoration.none)),
+                                        const SizedBox(height: 2),
+                                        Text(Prefs.i.islandHideContent ? 'Notification' : n.text, maxLines: 4, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 14, height: 1.25, decoration: TextDecoration.none)),
+                                      ]),
+                                    ),
+                                  ]),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+              ),
+              Padding(padding: const EdgeInsets.only(top: 6), child: Icon(Icons.keyboard_arrow_up_rounded, color: Colors.white.withAlpha(150), size: 26)),
+            ]),
+          );
+        },
+      ),
     );
   }
 }

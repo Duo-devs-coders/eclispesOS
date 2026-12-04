@@ -38,6 +38,9 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
   IslandActivity? _swapOld;
 
   bool _expanded = false;
+  String? _lastAlert;
+  int _flipDir = 1;
+  double _hAcc = 0;
   String? _lastPrimary;
   IslandActivity? _shownPrimary;
   IslandActivity? _shownSecondary;
@@ -100,11 +103,11 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
       _mode = _M.idle;
     } else if (_expanded) {
       _mode = _M.expanded;
-    } else if (ctl.alerting) {
-      _mode = _M.alert;
     } else {
       _mode = _M.compact;
     }
+    final alertChanged = ctl.alertId != null && ctl.alertId != _lastAlert;
+    _lastAlert = ctl.alertId;
 
     final kc = Prefs.i.islandClosedScale;
     final ko = Prefs.i.islandOpenScale;
@@ -150,6 +153,11 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
     }
     _targetW = w;
     _targetH = h;
+    if (alertChanged && _mode == _M.compact) {
+      // a new notification makes the same pill swell and settle: a liquid "pop" instead of a banner
+      _w.jump(_w.value * 1.14);
+      _h.jump(_h.value * 1.22);
+    }
     _w.to(w, stiffness: IslandMotion.k(340), damping: IslandMotion.d(21, 340));
     _h.to(h, stiffness: IslandMotion.k(260), damping: IslandMotion.d(17, 260));
     _r.to(r, stiffness: IslandMotion.k(290), damping: IslandMotion.d(22, 290));
@@ -185,13 +193,26 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
   }
 
   void _hUpdate(DragUpdateDetails d) {
-    if (_mode == _M.expanded) return;
+    if (_mode == _M.expanded) {
+      _hAcc += d.delta.dx;
+      _dx.jump((_hAcc * .35).clamp(-34.0, 34.0).toDouble());
+      return;
+    }
     _dx.jump((_dx.value + d.delta.dx * .8).clamp(-90.0, 90.0).toDouble());
   }
 
   void _hEnd(DragEndDetails d) {
-    if (_mode == _M.expanded) return;
     final v = d.primaryVelocity ?? 0;
+    if (_mode == _M.expanded) {
+      // one swipe flips to the next notification; dragging down shows them all
+      if (!_fanned && ctl.visible.length > 1 && (_hAcc.abs() > 38 || v.abs() > 420)) {
+        _flipDir = (_hAcc != 0 ? _hAcc : v) < 0 ? 1 : -1;
+        ctl.cycle(_flipDir);
+      }
+      _hAcc = 0;
+      _springBack();
+      return;
+    }
     if (ctl.secondary != null && (_dx.value.abs() > 16 || v.abs() > 350)) {
       _doSwap();
     } else if (ctl.secondary == null && ctl.primary != null && (_dx.value.abs() > 44 || v.abs() > 600)) {
@@ -330,14 +351,14 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
             painter: _IslandPainter(
               island: mainRect,
               radius: mainR,
-              bubble: hasBubble ? bc : null,
+              bubble: hasBubble ? (swapping ? bubRect.center : bc) : null,
               bubbleRect: bubRect,
               peek: (_mode == _M.expanded && !_fanned && ctl.visible.length > 1) ? math.min(2, ctl.visible.length - 1) : 0,
               accent: (prim?.accent ?? Colors.white),
-              bubbleR: bubbleR,
-              capC: capC,
-              capR: capR,
-              neck: !swapping && e < .06 && r >= h / 2 - .6,
+              bubbleR: swapping ? math.min(bubRect.width, bubRect.height) / 2 : bubbleR,
+              capC: swapping ? Offset(mainRect.right - mainRect.height / 2, mainRect.center.dy) : capC,
+              capR: swapping ? mainRect.height / 2 : capR,
+              neck: swapping ? e < .06 : (e < .06 && r >= h / 2 - .6),
               alpha: appear,
               glass: p.islandGlass,
             ),
@@ -383,7 +404,10 @@ class _DynamicIslandViewState extends State<DynamicIslandView> with TickerProvid
                       reverseDuration: const Duration(milliseconds: 120),
                       transitionBuilder: (child, anim) => FadeTransition(
                         opacity: CurvedAnimation(parent: anim, curve: const Interval(.25, 1)),
-                        child: ScaleTransition(scale: Tween<double>(begin: .92, end: 1).animate(anim), child: child),
+                        child: SlideTransition(
+                          position: Tween<Offset>(begin: Offset(_mode == _M.expanded ? .35 * _flipDir : 0, 0), end: Offset.zero).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+                          child: ScaleTransition(scale: Tween<double>(begin: .92, end: 1).animate(anim), child: child),
+                        ),
                       ),
                       layoutBuilder: (cur, prev) => Stack(
                         alignment: Alignment.center,

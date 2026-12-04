@@ -82,7 +82,8 @@ class _LockSettingsPageState extends State<LockSettingsPage> {
             ]),
             SettingsGroup(title: 'General', footer: 'The lock screen is a mock lock for the launcher. It does not replace Android\'s real lock screen.', children: <Widget>[
               SettingsSwitch(title: 'Show on launch', subtitle: 'Display it when ExclipseOS opens', icon: Icons.lock_rounded, iconColor: const Color(0xFF5E5CE6), value: p.lockEnabled, onChanged: (v) => p.lockEnabled = v),
-              SettingsSwitch(title: 'Fingerprint', subtitle: 'Tap the sensor icon to unlock', icon: Icons.fingerprint_rounded, value: p.lockFingerprint, onChanged: (v) => p.lockFingerprint = v),
+              SettingsSwitch(title: 'Fingerprint', subtitle: 'Press and hold the sensor to unlock', icon: Icons.fingerprint_rounded, value: p.lockFingerprint, onChanged: (v) => p.lockFingerprint = v),
+              if (p.lockFingerprint) SettingsSlider(title: 'Hold to unlock', value: p.lockHoldMs.toDouble(), min: 0, max: 2000, divisions: 20, display: p.lockHoldMs == 0 ? 'Instant' : '${(p.lockHoldMs / 1000).toStringAsFixed(1)} s', onChanged: (v) => p.lockHoldMs = v.round()),
               SettingsSwitch(title: 'Swipe up to unlock', value: p.lockSwipe, onChanged: (v) => p.lockSwipe = v),
               SettingsSwitch(title: 'Notifications', value: p.lockNotifs, onChanged: (v) => p.lockNotifs = v),
               SettingsSwitch(title: 'Shortcuts and smart action', subtitle: 'Torch, media pill, camera', value: p.lockShortcuts, onChanged: (v) => p.lockShortcuts = v),
@@ -197,7 +198,7 @@ class _LockSettingsPageState extends State<LockSettingsPage> {
               SettingsSlider(title: 'Widget height', value: p.lockWidgetsH, min: 64, max: 150, onChanged: (v) => p.lockWidgetsH = v),
               SettingsSlider(title: 'Spacing', value: p.lockWidgetsGap, min: 0, max: 20, onChanged: (v) => p.lockWidgetsGap = v),
             ]),
-            SettingsGroup(title: 'Fingerprint effect', footer: 'Plays around the fingerprint when you tap it, then the unlock animation follows.', children: <Widget>[
+            SettingsGroup(title: 'Fingerprint effect', footer: 'Plays while you hold the fingerprint. Let go early and it fades out; hold for the full time and it unlocks.', children: <Widget>[
               for (final e in ScanEffect.values)
                 SettingsTile(
                   title: scanEffectLabel(e),

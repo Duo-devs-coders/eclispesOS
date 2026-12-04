@@ -297,6 +297,8 @@ class Prefs extends ChangeNotifier {
   set ccScale(double v) => _put('ccScale', v);
   double get ccDim => _d('ccDim', .5);
   set ccDim(double v) => _put('ccDim', v);
+  bool get ccApple => _b('ccApple', true);
+  set ccApple(bool v) => _put('ccApple', v);
   int get ccStyle => _n('ccStyle', 0);
   set ccStyle(int v) => _put('ccStyle', v);
   bool get gControl => _b('gControl', true);
@@ -350,6 +352,8 @@ class Prefs extends ChangeNotifier {
   set lockDateColor(int v) => _put('lockDateColor', v);
   String get lockFont => _s('lockFont') ?? 'sans-serif';
   set lockFont(String v) => _put('lockFont', v);
+  int get lockHoldMs => _n('lockHoldMs', 600);
+  set lockHoldMs(int v) => _put('lockHoldMs', v);
   double get lockUiScale => _d('lockUiScale', .8);
   set lockUiScale(double v) => _put('lockUiScale', v);
   double get lockNotifY => _d('lockNotifY', -1.0);

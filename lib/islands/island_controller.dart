@@ -169,7 +169,7 @@ class IslandController extends ChangeNotifier {
     );
     final sticky = n.hasProgress && n.progress < 1;
     _add(
-      _Entry(act, priority: 3, lifetime: sticky ? null : const Duration(seconds: 11)),
+      _Entry(act, priority: 3, lifetime: sticky ? null : const Duration(minutes: 30)),
       announce: !sticky || !_entries.containsKey(act.id),
     );
   }
@@ -231,6 +231,24 @@ class IslandController extends ChangeNotifier {
     if (alertId == null) return;
     _alertTimer?.cancel();
     alertId = null;
+    notifyListeners();
+  }
+
+  /// Flip to the next/previous activity in a stable order (used by the expanded card).
+  void cycle(int dir) {
+    final base = _entries.values.toList()
+      ..sort((a, b) {
+        final r = b.priority.compareTo(a.priority);
+        return r != 0 ? r : b.created.compareTo(a.created);
+      });
+    if (base.length < 2) return;
+    final cur = primary?.id;
+    var idx = base.indexWhere((e) => e.activity.id == cur);
+    if (idx < 0) idx = 0;
+    final next = base[(idx + dir) % base.length < 0 ? 0 : (idx + dir) % base.length];
+    _pinnedId = next.activity.id;
+    alertId = null;
+    Haptic.tap();
     notifyListeners();
   }
 

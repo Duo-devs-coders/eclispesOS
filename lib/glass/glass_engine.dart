@@ -109,11 +109,9 @@ class GlassGovernor {
       _total = 0;
       if (ratio > .35 && p.effectiveTier == GlassTier.light) {
         p.autoLite = true;
-        notice.value = 'Lite mode turned on to keep things smooth';
       } else if (ratio > .35) {
         final next = p.effectiveTier == GlassTier.ultra ? GlassTier.medium : GlassTier.light;
         p.capTier(next);
-        notice.value = 'Glass quality lowered to ${next.name} to keep things smooth';
       }
     }
   }

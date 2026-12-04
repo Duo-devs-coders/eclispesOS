@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/haptics.dart';
 import '../core/native.dart';
 import '../core/prefs.dart';
+import '../launcher/ui/app_icon.dart';
 
 /// First-run flow. The background is a total solar eclipse that the moon slowly covers as you
 /// swipe through the pages. It is a single cheap CustomPainter (gradients only, no blur).
@@ -70,11 +71,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
           controller: _pc,
           physics: const BouncingScrollPhysics(),
           children: <Widget>[
-            _Page(title: 'Welcome to\nExclipseOS', body: 'A launcher that bends light.\nSwipe to set it up in under a minute.', child: const SizedBox.shrink()),
-            _Page(title: 'Make it yours', body: 'Pick an icon shape and an accent colour. You can change both any time.', child: _style(accent)),
-            _Page(title: 'Liquid glass', body: 'Real refraction on supported phones. The launcher lowers it by itself if things get slow.', child: _glass(accent)),
-            _Page(title: 'Run smooth', body: 'Choose how much polish you want. Lite turns off blur and shadows for older phones.', child: _perf(accent)),
+            _Page(index: 0, page: _page, title: 'Welcome to\nExclipseOS', body: 'A launcher that bends light.\nSwipe to set it up in under a minute.', child: const SizedBox.shrink()),
+            _Page(index: 1, page: _page, title: 'Make it yours', body: 'Pick an icon shape and an accent colour. You can change both any time.', child: _style(accent)),
+            _Page(index: 2, page: _page, title: 'Liquid glass', body: 'Real refraction on supported phones. The launcher lowers it by itself if things get slow.', child: _glass(accent)),
+            _Page(index: 3, page: _page, title: 'Run smooth', body: 'Choose how much polish you want. Lite turns off blur and shadows for older phones.', child: _perf(accent)),
             _Page(
+              index: 4,
+              page: _page,
               title: 'Almost there',
               body: 'Two optional permissions unlock the best parts.',
               child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
@@ -117,10 +120,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                       onTap: last ? _finish : _next,
                       onLongPress: _finish,
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        padding: EdgeInsets.symmetric(horizontal: last ? 26 : 20, vertical: 14),
-                        decoration: BoxDecoration(color: last ? accent : Colors.white.withAlpha(30), borderRadius: BorderRadius.circular(30)),
-                        child: Text(last ? 'Enter ExclipseOS' : 'Next', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeOutCubic,
+                        width: last ? 196 : 64,
+                        height: 64,
+                        decoration: BoxDecoration(color: last ? accent : Colors.white.withAlpha(28), borderRadius: BorderRadius.circular(32)),
+                        child: Stack(alignment: Alignment.center, children: <Widget>[
+                          if (!last) SizedBox(width: 64, height: 64, child: CircularProgressIndicator(value: ((v + 1) / _n).clamp(0.0, 1.0).toDouble(), strokeWidth: 3, color: accent, backgroundColor: Colors.white12)),
+                          if (last) const Text('Enter ExclipseOS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15.5)) else const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                        ]),
                       ),
                     );
                   },
@@ -151,8 +159,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     final p = Prefs.i;
     const sw = <int>[0xFF0A84FF, 0xFF30D158, 0xFFFF9F0A, 0xFFFF453A, 0xFFBF5AF2, 0xFFFF375F];
     return Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
-      Wrap(spacing: 10, runSpacing: 10, alignment: WrapAlignment.center, children: <Widget>[
-        for (final s in IconShape.values) _chip(s.name[0].toUpperCase() + s.name.substring(1), p.iconShape == s, accent, () => p.iconShape = s),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: <Widget>[
+        for (final s in IconShape.values)
+          GestureDetector(
+            onTap: () {
+              Haptic.tap();
+              p.iconShape = s;
+              setState(() {});
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutBack,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: Colors.white.withAlpha(p.iconShape == s ? 34 : 14), borderRadius: BorderRadius.circular(22), border: Border.all(color: p.iconShape == s ? accent : Colors.white12, width: p.iconShape == s ? 2 : 1)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: ShapeDecoration(shape: iconShapeBorder(s, 54), gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: <Color>[accent, Color.lerp(accent, Colors.black, .45)!])),
+                  child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 24),
+                ),
+                const SizedBox(height: 6),
+                Text(s.name[0].toUpperCase() + s.name.substring(1), style: TextStyle(color: Colors.white.withAlpha(p.iconShape == s ? 255 : 160), fontSize: 11, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          ),
       ]),
       const SizedBox(height: 22),
       Wrap(spacing: 14, runSpacing: 12, alignment: WrapAlignment.center, children: <Widget>[
@@ -248,23 +279,45 @@ class _Perm extends StatelessWidget {
 }
 
 class _Page extends StatelessWidget {
-  const _Page({required this.title, required this.body, required this.child});
+  const _Page({required this.index, required this.page, required this.title, required this.body, required this.child});
+  final int index;
+  final ValueNotifier<double> page;
   final String title;
   final String body;
   final Widget child;
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 0, 28, 96),
-        child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
-          Text(title, style: const TextStyle(color: Colors.white, fontSize: 38, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1)),
-          const SizedBox(height: 12),
-          Text(body, style: const TextStyle(color: Colors.white70, fontSize: 15.5, height: 1.35)),
-          const SizedBox(height: 24),
-          Center(child: child),
-        ]),
-      ),
+    return ValueListenableBuilder<double>(
+      valueListenable: page,
+      builder: (context, pv, _) {
+        final d = (index - pv).clamp(-1.0, 1.0).toDouble();
+        final vis = (1 - d.abs()).clamp(0.0, 1.0).toDouble();
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(26, 0, 26, 104),
+            child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+              Opacity(
+                opacity: vis,
+                child: Transform.translate(
+                  offset: Offset(d * 90, 0),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+                    Text('0${index + 1} / 05', style: TextStyle(color: Colors.white.withAlpha(110), fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 3)),
+                    const SizedBox(height: 10),
+                    ShaderMask(
+                      shaderCallback: (r) => const LinearGradient(colors: <Color>[Colors.white, Color(0xFFB9C8FF)], begin: Alignment.topLeft, end: Alignment.bottomRight).createShader(r),
+                      child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 42, height: 1.02, fontWeight: FontWeight.w900, letterSpacing: -1.6)),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(body, style: const TextStyle(color: Colors.white70, fontSize: 15.5, height: 1.4)),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 26),
+              Opacity(opacity: vis, child: Transform.translate(offset: Offset(d * 200, 0), child: Center(child: child))),
+            ]),
+          ),
+        );
+      },
     );
   }
 }
@@ -293,6 +346,13 @@ class _EclipsePainter extends CustomPainter {
       final o = _stars[i];
       sp.color = Colors.white.withAlpha((90 + 80 * math.sin(tw * 2 + i)).round().clamp(0, 255));
       canvas.drawCircle(Offset(o.dx * s.width, o.dy * s.height), i % 5 == 0 ? 1.6 : 1, sp);
+    }
+    // faint orbit rings with a travelling star
+    for (var k = 1; k <= 3; k++) {
+      final rr = r * (1.9 + k * .95);
+      canvas.drawCircle(c, rr, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = Colors.white.withAlpha(16 + 8 * k));
+      final a = tw * (k.isEven ? -1 : 1) / (k + 1) + k * 2.1;
+      canvas.drawCircle(c + Offset(math.cos(a), math.sin(a)) * rr, 2.2, Paint()..color = Colors.white.withAlpha(150));
     }
     // sun glow (grows into a corona as the moon covers it)
     final glow = r * (2.2 + 1.6 * e + .12 * math.sin(tw));

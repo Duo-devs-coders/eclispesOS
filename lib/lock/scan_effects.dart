@@ -35,7 +35,7 @@ class ScanEffectPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final c = s.center(Offset.zero);
-    final inten = t < .72 ? Curves.easeOut.transform(t / .72) : Curves.easeIn.transform(((1 - t) / .28).clamp(0.0, 1.0).toDouble());
+    final inten = Curves.easeOut.transform(t.clamp(0.0, 1.0).toDouble());
     switch (effect) {
       case ScanEffect.flames:
         _flames(canvas, c, inten);
@@ -53,42 +53,66 @@ class ScanEffectPainter extends CustomPainter {
   Offset _p(Offset c, double r, double a) => c + Offset(math.cos(a), math.sin(a)) * r;
 
   void _flames(Canvas canvas, Offset c, double inten) {
-    canvas.drawCircle(c, base + 4, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 12
-      ..color = const Color(0xFFFF7A1A).withAlpha((inten * 150).round())
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9));
-    const n = 40;
-    final outer = Paint()..color = const Color(0xFFFF5A12).withAlpha((inten * 230).round())..blendMode = BlendMode.plus;
-    final mid = Paint()..color = const Color(0xFFFFA21A).withAlpha((inten * 235).round())..blendMode = BlendMode.plus;
-    final core = Paint()..color = const Color(0xFFFFE27A).withAlpha((inten * 240).round())..blendMode = BlendMode.plus;
-    for (var i = 0; i < n; i++) {
-      final a = i / n * math.pi * 2;
-      final flick = .55 + .45 * math.sin(t * 30 + i * 1.9) * math.sin(t * 17 + i * .7);
-      final h = (16 + 30 * _n(i)) * inten * (.65 + .6 * flick);
-      final sway = math.sin(t * 22 + i) * .12;
-      for (final layer in <(Paint, double, double)>[(outer, 1.0, 7.5), (mid, .72, 5.2), (core, .42, 3.0)]) {
-        final hh = h * layer.$2;
-        final w = layer.$3 / base;
-        final bl = _p(c, base, a - w);
-        final br = _p(c, base, a + w);
-        final tip = _p(c, base + hh, a + sway);
-        final path = Path()
-          ..moveTo(bl.dx, bl.dy)
-          ..quadraticBezierTo(_p(c, base + hh * .55, a - w * 1.5).dx, _p(c, base + hh * .55, a - w * 1.5).dy, tip.dx, tip.dy)
-          ..quadraticBezierTo(_p(c, base + hh * .55, a + w * 1.5).dx, _p(c, base + hh * .55, a + w * 1.5).dy, br.dx, br.dy)
-          ..close();
-        canvas.drawPath(path, layer.$1);
+    if (inten <= .01) return;
+    final lite = Prefs.i.lite;
+    final ph = (DateTime.now().millisecondsSinceEpoch % 100000) / 1000.0;
+    final a = inten.clamp(0.0, 1.0).toDouble();
+    const maxH = 62.0;
+    final R = base + maxH + 6;
+    // heat haze / glow
+    canvas.drawCircle(
+      c,
+      base + 64,
+      Paint()
+        ..shader = RadialGradient(colors: <Color>[Colors.transparent, const Color(0xFFFF8A1E).withAlpha((a * 120).round()), const Color(0xFFFF3B00).withAlpha((a * 50).round()), Colors.transparent], stops: <double>[(base - 6) / (base + 64), (base + 6) / (base + 64), (base + 26) / (base + 64), 1.0])
+            .createShader(Rect.fromCircle(center: c, radius: base + 64)),
+    );
+    const n = 34;
+    final layers = <(double, double, double)>[(1.0, 9.5, lite ? 0 : 5), (.74, 6.2, lite ? 0 : 2), (.44, 3.6, 0)];
+    for (final L in layers) {
+      final path = Path();
+      for (var i = 0; i < n; i++) {
+        final ang = i / n * math.pi * 2;
+        // each tongue licks with its own slow + fast flicker, like real fire
+        final slow = .5 + .5 * math.sin(ph * 3.1 + i * 2.17);
+        final fast = .5 + .5 * math.sin(ph * 11.3 + i * 5.31 + math.sin(ph * 2 + i));
+        final h = (14 + 40 * _n(i)) * a * (.45 + .55 * slow) * (.75 + .5 * fast) * L.$1;
+        final w = L.$2 / base;
+        final lean = math.sin(ph * 4.2 + i * 1.3) * .22 + .12; // sways and curls
+        final bl = _p(c, base - 2, ang - w);
+        final br = _p(c, base - 2, ang + w);
+        final tip = _p(c, base + h, ang + lean);
+        final cl = _p(c, base + h * .5, ang - w * 1.7 + lean * .5);
+        final cr = _p(c, base + h * .5, ang + w * 1.7 + lean * .5);
+        if (i == 0) path.moveTo(bl.dx, bl.dy);
+        path.lineTo(bl.dx, bl.dy);
+        path.quadraticBezierTo(cl.dx, cl.dy, tip.dx, tip.dy);
+        path.quadraticBezierTo(cr.dx, cr.dy, br.dx, br.dy);
       }
+      path.close();
+      final paint = Paint()
+        ..blendMode = BlendMode.plus
+        ..shader = RadialGradient(
+          colors: <Color>[
+            const Color(0xFFFFF7D0).withAlpha((a * 255).round()),
+            const Color(0xFFFFC23A).withAlpha((a * 240).round()),
+            const Color(0xFFFF6A10).withAlpha((a * 215).round()),
+            const Color(0xFFC81E00).withAlpha(0),
+          ],
+          stops: <double>[(base - 2) / R, (base + 10) / R, (base + 28) / R, 1.0],
+        ).createShader(Rect.fromCircle(center: c, radius: R));
+      if (L.$3 > 0) paint.maskFilter = MaskFilter.blur(BlurStyle.normal, L.$3.toDouble());
+      canvas.drawPath(path, paint);
     }
-    // rising embers
+    // sparks drifting up and away
     final ember = Paint()..blendMode = BlendMode.plus;
-    for (var i = 0; i < 22; i++) {
-      final life = ((t * 1.3 + _n(i * 3)) % 1.0);
-      final a = _n(i * 7) * math.pi * 2;
-      final r = base + 8 + life * (46 + 40 * _n(i * 5));
-      ember.color = Color.lerp(const Color(0xFFFFD36A), const Color(0xFFFF4A10), life)!.withAlpha(((1 - life) * 220 * inten).round());
-      canvas.drawCircle(_p(c, r, a + life * .8), 1.4 + 1.6 * (1 - life), ember);
+    for (var i = 0; i < (lite ? 8 : 20); i++) {
+      final life = ((ph * .9 + _n(i * 3)) % 1.0);
+      final ang = _n(i * 7) * math.pi * 2;
+      final r = base + 6 + life * (40 + 46 * _n(i * 5));
+      final pos = _p(c, r, ang + math.sin(ph * 3 + i) * .18) + Offset(0, -life * 14);
+      ember.color = Color.lerp(const Color(0xFFFFE08A), const Color(0xFFFF4A10), life)!.withAlpha(((1 - life) * 230 * a).round());
+      canvas.drawCircle(pos, 1.2 + 1.5 * (1 - life), ember);
     }
   }
 
