@@ -82,10 +82,6 @@ class MainActivity : FlutterActivity() {
         widgets?.startListening()
     }
 
-        try {
-            unregisterReceiver(ringerReceiver)
-        } catch (_: Exception) {
-        }
     override fun onStop() {
         widgets?.stopListening()
         super.onStop()
@@ -117,6 +113,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        try {
+            unregisterReceiver(ringerReceiver)
+        } catch (_: Exception) {
+        }
         try {
             unregisterReceiver(screenOffReceiver)
         } catch (_: Exception) {
